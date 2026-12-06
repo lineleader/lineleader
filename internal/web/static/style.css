@@ -1591,3 +1591,6 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .tv-flash { outline: 4px solid var(--accent); outline-offset: 2px; }
 }
+
+/* Compact itinerary link beside a trip's name in the trips list. */
+.trip-itinerary-sm { padding: 0.1rem 0.5rem; font-size: var(--fs-xs); margin-left: var(--sp-2); }

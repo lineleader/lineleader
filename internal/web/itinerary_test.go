@@ -315,7 +315,41 @@ func TestItineraryNewForm_FieldsFollowKind(t *testing.T) {
 	mustNotContain(t, b, `name="park"`)
 
 	// Kind switcher re-requests this endpoint preserving the day.
-	mustContain(t, get("note"), fmt.Sprintf(`hx-get="/trips/%d/itinerary/items/new"`, id), `hx-include="[name='day']"`)
+	mustContain(t, get("note"), fmt.Sprintf(`hx-get="/trips/%d/itinerary/items/new"`, id), `hx-include="[name='day'], [name='start'], [name='end'], [name='title'], [name='notes']"`)
+}
+
+func TestItineraryNewForm_KindSwitchKeepsSharedFields(t *testing.T) {
+	ts, _ := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL)
+	q := url.Values{"day": {"2026-01-06"}, "kind": {"dining"}, "start": {"18:30"}, "end": {"19:45"},
+		"title": {"Tiffins & Co"}, "notes": {"window seat"}}
+	status, body := getBody(t, itinURL(ts.URL, id, "/items/new?"+q.Encode()))
+	if status != 200 {
+		t.Fatal(status)
+	}
+	mustContain(t, body, `value="18:30"`, `value="19:45"`, `value="Tiffins &amp; Co"`, "window seat", `value="2026-01-06"`)
+
+	// Junk times are dropped rather than failing the switch.
+	q.Set("start", "nonsense")
+	status, body = getBody(t, itinURL(ts.URL, id, "/items/new?"+q.Encode()))
+	if status != 200 {
+		t.Fatalf("bad start: status %d", status)
+	}
+	mustNotContain(t, body, "nonsense")
+	mustContain(t, body, `value="19:45"`)
+}
+
+func TestItineraryPage_ItemsCarryDataItemID(t *testing.T) {
+	ts, _ := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL)
+	addItem(t, ts.URL, id, url.Values{"kind": {"park"}, "day": {"2026-01-06"}, "park": {"AK"}})
+	addItem(t, ts.URL, id, url.Values{"kind": {"note"}, "day": {"2026-01-06"}, "title": {"n"}})
+	_, body := getBody(t, itinURL(ts.URL, id, "/days"))
+	if n := strings.Count(body, "data-item-id="); n != 2 {
+		t.Errorf("%d data-item-id attributes, want 2", n)
+	}
 }
 
 func TestItineraryGrid_ParkHoppingAndPartialDays(t *testing.T) {
@@ -524,4 +558,12 @@ func TestItineraryEvents_RequiresAuth(t *testing.T) {
 	if resp.StatusCode == 200 || strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
 		t.Fatalf("unauthenticated request got a stream: %d %q", resp.StatusCode, resp.Header.Get("Content-Type"))
 	}
+}
+
+func TestTripList_LinksToItinerary(t *testing.T) {
+	ts, _ := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL)
+	_, body := getBody(t, ts.URL+"/")
+	mustContain(t, body, fmt.Sprintf(`href="/trips/%d/itinerary"`, id))
 }
