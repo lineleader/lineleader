@@ -1342,8 +1342,8 @@ button:focus-visible {
 .it-kind-note { --it-accent: var(--border); }
 
 .it-headline { display: flex; flex-direction: column; gap: var(--sp-1); }
-.it-headline-parks { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-2); }
-.it-hop-sep { align-self: center; color: var(--text-mute); font-weight: var(--fw-black); }
+.it-headline-parks { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); }
+.it-hop-sep { align-self: center; line-height: 1; color: var(--text-mute); font-weight: var(--fw-black); }
 .it-headline-note { color: var(--text-mute); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tracking-wide); font-weight: var(--fw-bold); }
 .it-park {
   display: flex;
@@ -1543,8 +1543,8 @@ button:focus-visible {
 .tv-today .tv-wd, .tv-today .tv-resort { color: var(--on-accent); }
 
 .tv-headline { flex: none; display: flex; flex-direction: column; gap: calc(var(--u) * 0.2); }
-.tv-headline-parks { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 0.3); }
-.tv-hop-sep { font-size: calc(var(--u) * 1.6); font-weight: var(--fw-black); color: var(--text-mute); }
+.tv-headline-parks { display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--u) * 0.3); }
+.tv-hop-sep { align-self: center; line-height: 1; font-size: calc(var(--u) * 1.6); font-weight: var(--fw-black); color: var(--text-mute); }
 .tv-park {
   flex: 1 1 auto;
   min-width: 0;
@@ -1569,10 +1569,11 @@ button:focus-visible {
   border-radius: calc(var(--u) * 0.4);
 }
 .tv-item.it-kind-note { border-left-style: dashed; }
-.tv-item-top { display: flex; align-items: center; flex-wrap: wrap; gap: 0 calc(var(--u) * 0.5); }
-.tv-badge { font-size: calc(var(--u) * 0.75); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: var(--tracking-wide); color: var(--text-dim); }
-.tv-time { font-variant-numeric: tabular-nums; font-weight: var(--fw-bold); color: var(--text-dim); font-size: calc(var(--u) * 0.95); }
-.tv-summary { display: block; font-weight: var(--fw-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-item-top { display: flex; align-items: center; gap: 0 calc(var(--u) * 0.5); min-width: 0; }
+.tv-badge { white-space: nowrap; font-size: calc(var(--u) * 0.75); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: var(--tracking-wide); color: var(--text-dim); }
+.tv-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--fw-bold); color: var(--text-dim); font-size: calc(var(--u) * 0.95); }
+.tv-summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-weight: var(--fw-bold); overflow: hidden; overflow-wrap: anywhere; }
+.tv-detail { display: block; color: var(--text-mute); font-size: calc(var(--u) * 0.8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-booked { margin-left: auto; font-size: calc(var(--u) * 0.8); font-weight: var(--fw-black); white-space: nowrap; padding: 0 0.6em; border-radius: var(--radius-pill); }
 .tv-booked.is-booked { background: var(--it-positive-tint); color: var(--it-positive-ink); border: 2px solid var(--it-positive); }
 .tv-booked.is-unbooked { color: var(--danger-ink); border: 2px dashed var(--danger); }
@@ -1594,3 +1595,12 @@ button:focus-visible {
 
 /* Compact itinerary link beside a trip's name in the trips list. */
 .trip-itinerary-sm { padding: 0.1rem 0.5rem; font-size: var(--fs-xs); margin-left: var(--sp-2); }
+
+/* Phone: back + TV link on row 1, full-width title on row 2, dates on row 3. */
+@media (max-width: 640px) {
+  .it-header { display: grid; grid-template-columns: 1fr auto; gap: var(--sp-2) var(--sp-3); align-items: center; }
+  .it-header .trip-back { grid-row: 1; grid-column: 1; }
+  .it-header .it-tv-link { grid-row: 1; grid-column: 2; }
+  .it-header h1 { grid-row: 2; grid-column: 1 / -1; }
+  .it-header .it-range { grid-row: 3; grid-column: 1 / -1; }
+}
