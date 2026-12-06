@@ -18,6 +18,7 @@
 </head>
 <body class="tv-body">
   {{template "itinerary_tv_days" .}}
+  {{template "itinerary_refresh_guard"}}
   <script>
   (function () {
     function refresh() { if (window.htmx) htmx.trigger(document.body, 'itinerary-changed'); }
@@ -74,7 +75,7 @@
 <div id="itinerary-tv-days" class="tv"
      style="--tv-days: {{.TVDays}}; --tv-rows: {{.TVRows}}; --tv-cols: {{.TVCols}}"
      hx-get="/trips/{{.TripID}}/tv/days"
-     hx-trigger="itinerary-changed from:body"
+     hx-trigger="itinerary-changed from:body" hx-sync="this:drop"
      hx-swap="outerHTML">
   <header class="tv-header">
     <h1>{{.Name}}</h1>

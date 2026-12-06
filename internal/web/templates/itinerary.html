@@ -26,6 +26,7 @@
     </main>
   </div>
   <aside id="panel"></aside>
+  {{template "itinerary_refresh_guard"}}
   <script>
   (function () {
     if (!window.EventSource) return;
@@ -48,7 +49,7 @@
 {{define "itinerary_days"}}
 <div id="itinerary-days" class="it-days-wrap"
      hx-get="/trips/{{.TripID}}/itinerary/days"
-     hx-trigger="itinerary-changed from:body"
+     hx-trigger="itinerary-changed from:body" hx-sync="this:drop"
      hx-swap="outerHTML">
   <div class="it-meta">
     {{if .LLOpens}}<p class="it-ll-opens">Lightning Lane selections open <strong>{{.LLOpens}}</strong></p>{{end}}
@@ -221,3 +222,29 @@
   </select>
 </label>
 {{end}}
+
+{{/* itinerary_refresh_guard keeps a refresh from being lost. The live region
+     drops a refresh that is triggered while its previous one is still in
+     flight (hx-sync="this:drop"), and a change that lands in that window
+     would otherwise never be shown: the in-flight response was rendered
+     before it. So remember that one was missed and refresh once more when
+     the current request finishes. Shared by the planner and TV pages. */}}
+{{define "itinerary_refresh_guard"}}<script>
+  (function () {
+    var busy = false, dirty = false;
+    function isDays(e) {
+      var c = e.detail && e.detail.requestConfig;
+      return !!c && /\/days$/.test(String(c.path || '').split('?')[0]);
+    }
+    document.addEventListener('htmx:beforeRequest', function (e) { if (isDays(e)) busy = true; });
+    document.addEventListener('itinerary-changed', function () { if (busy) dirty = true; });
+    document.addEventListener('htmx:afterRequest', function (e) {
+      if (!isDays(e)) return;
+      busy = false;
+      if (!dirty) return;
+      dirty = false;
+      // After the swap has settled, so the trigger reaches the new element.
+      setTimeout(function () { htmx.trigger(document.body, 'itinerary-changed'); }, 50);
+    });
+  })();
+  </script>{{end}}
