@@ -101,6 +101,8 @@ func NewServer(opts Options) http.Handler {
 
 	mux.HandleFunc("GET /trips/{id}/itinerary", h.itineraryPage)
 	mux.HandleFunc("GET /trips/{id}/itinerary/days", h.itineraryDays)
+	mux.HandleFunc("GET /trips/{id}/tv", h.itineraryTV)
+	mux.HandleFunc("GET /trips/{id}/tv/days", h.itineraryTVDays)
 	mux.HandleFunc("GET /trips/{id}/itinerary/events", h.itineraryEvents)
 	mux.HandleFunc("GET /trips/{id}/itinerary/items/new", h.itineraryNewForm)
 	mux.HandleFunc("POST /trips/{id}/itinerary/items", h.itineraryCreate)

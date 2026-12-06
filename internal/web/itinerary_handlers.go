@@ -41,6 +41,10 @@ type itineraryItemView struct {
 	Notes    string
 	Bookable bool
 	Booked   bool
+	// Rev changes whenever the item does (updated_at, which booked toggles
+	// bump too). The TV view diffs it across live refreshes to flash what
+	// changed.
+	Rev int64
 }
 
 type itineraryDayView struct {
@@ -50,6 +54,9 @@ type itineraryDayView struct {
 	Parks    []itineraryItemView
 	Items    []itineraryItemView
 	Headline string // "Full park day" / "Park hop" / "Partial day" / ""
+	IsToday  bool
+	Weekday  string // "Tue"
+	DateLbl  string // "Jan 6"
 }
 
 type addKindView struct{ Value, Label string }
@@ -64,6 +71,8 @@ type itineraryView struct {
 	DiningBooked  int
 	AddKinds      []addKindView
 	HasDiningStat bool
+	// TV layout: the grid is TVRows x TVCols, see tvGrid.
+	TVDays, TVRows, TVCols int
 }
 
 var addKinds = []addKindView{
@@ -98,6 +107,7 @@ func itemView(it itinerary.Item) itineraryItemView {
 		Time: timeRange(it), Summary: it.Summary(), Notes: it.Notes,
 		Bookable: it.Kind == itinerary.KindDining || it.Kind == itinerary.KindLightningLane,
 		Booked:   it.Booked,
+		Rev:      it.UpdatedAt.UnixNano(),
 	}
 	var detail []string
 	if (it.Kind == itinerary.KindDining || it.Kind == itinerary.KindLightningLane) && it.Park != "" {
@@ -156,8 +166,13 @@ func (h *handlers) buildItineraryView(ctx context.Context, t ledger.Trip) (itine
 			}
 		}
 	}
+	today := time.Now().Format(dayLayout)
 	for _, d := range itinerary.BuildDays(start, end, spans, items) {
-		dv := itineraryDayView{ISO: d.Date.Format(dayLayout), Heading: d.Date.Format("Mon, Jan 2"), Resort: d.Resort}
+		dv := itineraryDayView{
+			ISO: d.Date.Format(dayLayout), Heading: d.Date.Format("Mon, Jan 2"), Resort: d.Resort,
+			Weekday: d.Date.Format("Mon"), DateLbl: d.Date.Format("Jan 2"),
+		}
+		dv.IsToday = dv.ISO == today
 		for _, it := range d.Items {
 			if it.Kind == itinerary.KindPark {
 				dv.Parks = append(dv.Parks, itemView(it))
@@ -175,7 +190,28 @@ func (h *handlers) buildItineraryView(ctx context.Context, t ledger.Trip) (itine
 		}
 		v.Days = append(v.Days, dv)
 	}
+	v.TVDays = len(v.Days)
+	v.TVRows, v.TVCols = tvGrid(len(v.Days))
 	return v, nil
+}
+
+// tvGrid lays n days out for the TV view so every day is visible at once:
+// up to 7 days sit in a single row, 8-14 wrap into two rows and anything
+// longer into three, each row holding ceil(n/rows) columns.
+func tvGrid(n int) (rows, cols int) {
+	switch {
+	case n <= 7:
+		rows = 1
+	case n <= 14:
+		rows = 2
+	default:
+		rows = 3
+	}
+	cols = (n + rows - 1) / rows
+	if cols < 1 {
+		cols = 1
+	}
+	return rows, cols
 }
 
 func staySpans(stays []ledger.TripStay) []itinerary.StaySpan {
@@ -341,20 +377,26 @@ func (h *handlers) itineraryItem(w http.ResponseWriter, r *http.Request, t ledge
 
 // itineraryPage handles GET /trips/{id}/itinerary.
 func (h *handlers) itineraryPage(w http.ResponseWriter, r *http.Request) {
-	t, ok := h.itineraryTrip(w, r)
-	if !ok {
-		return
-	}
-	v, err := h.buildItineraryView(r.Context(), t)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	h.render(w, "itinerary_page", v)
+	h.itineraryRender(w, r, "itinerary_page")
 }
 
 // itineraryDays handles GET /trips/{id}/itinerary/days: just the grid.
 func (h *handlers) itineraryDays(w http.ResponseWriter, r *http.Request) {
+	h.itineraryRender(w, r, "itinerary_days")
+}
+
+// itineraryTV handles GET /trips/{id}/tv: the read-only whole-trip grid for a
+// living-room TV.
+func (h *handlers) itineraryTV(w http.ResponseWriter, r *http.Request) {
+	h.itineraryRender(w, r, "itinerary_tv_page")
+}
+
+// itineraryTVDays handles GET /trips/{id}/tv/days: just the live region.
+func (h *handlers) itineraryTVDays(w http.ResponseWriter, r *http.Request) {
+	h.itineraryRender(w, r, "itinerary_tv_days")
+}
+
+func (h *handlers) itineraryRender(w http.ResponseWriter, r *http.Request, tmpl string) {
 	t, ok := h.itineraryTrip(w, r)
 	if !ok {
 		return
@@ -364,7 +406,7 @@ func (h *handlers) itineraryDays(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	h.render(w, "itinerary_days", v)
+	h.render(w, tmpl, v)
 }
 
 func (h *handlers) renderItemForm(w http.ResponseWriter, r *http.Request, tripID int64, it itinerary.Item, errMsg string, raw bool) {

@@ -1,0 +1,117 @@
+{{/* itinerary_tv_page is the full-page shell for GET /trips/{id}/tv: a
+     read-only, whole-trip grid for a living-room TV. There is deliberately
+     nothing interactive in it (no nav, links, buttons or forms); it only
+     listens for changes. It is always dark (html.theme-dark) because it is
+     meant for a dim room.
+
+     Live refresh mirrors the planner: #itinerary-tv-days re-fetches itself
+     on "itinerary-changed" (raised by the SSE script below, and by a 60s
+     safety net since TVs sleep and networks drop). Items carry data-item-id
+     and data-rev; the script snapshots them before a swap and flashes the
+     new or changed ones after it. */}}
+{{define "itinerary_tv_page"}}<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+<head>
+  {{template "head_meta"}}
+  <title>lineleader — {{.Name}} on TV</title>
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body class="tv-body">
+  {{template "itinerary_tv_days" .}}
+  <script>
+  (function () {
+    function refresh() { if (window.htmx) htmx.trigger(document.body, 'itinerary-changed'); }
+
+    // Flash what changed: snapshot id->rev before the swap, compare after.
+    var snap = null;
+    function collect() {
+      var m = {};
+      document.querySelectorAll('#itinerary-tv-days [data-item-id]').forEach(function (e) {
+        m[e.getAttribute('data-item-id')] = e.getAttribute('data-rev');
+      });
+      return m;
+    }
+    document.addEventListener('htmx:beforeSwap', function () { snap = collect(); });
+    function flash() {
+      if (!snap) return;
+      var before = snap;
+      snap = null;
+      document.querySelectorAll('#itinerary-tv-days [data-item-id]').forEach(function (e) {
+        if (before[e.getAttribute('data-item-id')] !== e.getAttribute('data-rev')) {
+          e.classList.add('tv-flash');
+          setTimeout(function () { e.classList.remove('tv-flash'); }, 2600);
+        }
+      });
+    }
+    document.addEventListener('htmx:afterSettle', flash);
+
+    if (window.EventSource) {
+      var es = new EventSource('/trips/{{.TripID}}/itinerary/events');
+      var hadError = false;
+      es.addEventListener('itinerary', refresh);
+      es.addEventListener('error', function () { hadError = true; });
+      es.addEventListener('open', function () {
+        if (hadError) { hadError = false; refresh(); }
+      });
+    }
+    setInterval(refresh, 60000);
+
+    // Keep the screen awake; failures (unsupported, denied, hidden) are fine.
+    var lock = null;
+    function wake() {
+      if (!navigator.wakeLock || document.visibilityState !== 'visible') return;
+      navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () {});
+    }
+    document.addEventListener('visibilitychange', wake);
+    wake();
+  })();
+  </script>
+</body>
+</html>
+{{end}}
+
+{{define "itinerary_tv_days"}}
+<div id="itinerary-tv-days" class="tv"
+     style="--tv-days: {{.TVDays}}; --tv-rows: {{.TVRows}}; --tv-cols: {{.TVCols}}"
+     hx-get="/trips/{{.TripID}}/tv/days"
+     hx-trigger="itinerary-changed from:body"
+     hx-swap="outerHTML">
+  <header class="tv-header">
+    <h1>{{.Name}}</h1>
+    <span class="tv-range">{{.Range}}</span>
+    {{if .LLOpens}}<span class="tv-ll">Lightning Lane selections open <strong>{{.LLOpens}}</strong></span>{{end}}
+    {{if .DiningTotal}}<span class="tv-tally">Dining: {{.DiningBooked}} of {{.DiningTotal}} booked</span>{{end}}
+  </header>
+  <div class="tv-grid">
+    {{range .Days}}
+    <section class="tv-day{{if .IsToday}} tv-today{{end}}" aria-label="{{.Heading}}">
+      <header class="tv-day-header">
+        <h2><span class="tv-wd">{{.Weekday}}</span> {{.DateLbl}}</h2>
+        {{if .Resort}}<span class="tv-resort">{{.Resort}}</span>{{end}}
+      </header>
+      {{if .Parks}}
+      <div class="tv-headline">
+        <div class="tv-headline-parks">
+          {{range $i, $p := .Parks}}{{if $i}}<span class="tv-hop-sep" aria-hidden="true">→</span>{{end}}<div class="tv-park it-kind-park" data-item-id="{{$p.ID}}" data-rev="{{$p.Rev}}"><span class="tv-park-name">{{$p.Summary}}</span>{{if $p.Time}}<span class="tv-time">{{$p.Time}}</span>{{end}}</div>{{end}}
+        </div>
+        <span class="tv-headline-note">{{.Headline}}</span>
+      </div>
+      {{end}}
+      <ul class="tv-items">
+        {{range .Items}}
+        <li class="tv-item it-kind-{{.Kind}}" data-item-id="{{.ID}}" data-rev="{{.Rev}}">
+          <div class="tv-item-top">
+            <span class="tv-badge">{{.Badge}}</span>
+            {{if .Time}}<span class="tv-time">{{.Time}}</span>{{end}}
+            {{if .Bookable}}<span class="tv-booked {{if .Booked}}is-booked{{else}}is-unbooked{{end}}">{{if .Booked}}✓ Booked{{else}}Not booked{{end}}</span>{{end}}
+          </div>
+          <span class="tv-summary">{{.Summary}}</span>
+        </li>
+        {{end}}
+      </ul>
+      {{if not (or .Items .Parks)}}<p class="tv-empty">Nothing planned</p>{{end}}
+    </section>
+    {{end}}
+  </div>
+</div>
+{{end}}
