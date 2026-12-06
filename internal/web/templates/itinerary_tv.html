@@ -92,7 +92,7 @@
       {{if .Parks}}
       <div class="tv-headline">
         <div class="tv-headline-parks">
-          {{range $i, $p := .Parks}}{{if $i}}<span class="tv-hop-sep" aria-hidden="true">→</span>{{end}}<div class="tv-park it-kind-park" data-item-id="{{$p.ID}}" data-rev="{{$p.Rev}}"><span class="tv-park-name">{{$p.Summary}}</span>{{if $p.Time}}<span class="tv-time">{{$p.Time}}</span>{{end}}</div>{{end}}
+          {{range $i, $p := .Parks}}{{if $i}}<span class="tv-hop-sep" aria-hidden="true">↓</span>{{end}}<div class="tv-park it-kind-park" data-item-id="{{$p.ID}}" data-rev="{{$p.Rev}}"><span class="tv-park-name">{{$p.Summary}}</span>{{if $p.Time}}<span class="tv-time">{{$p.Time}}</span>{{end}}</div>{{end}}
         </div>
         <span class="tv-headline-note">{{.Headline}}</span>
       </div>
@@ -105,7 +105,8 @@
             {{if .Time}}<span class="tv-time">{{.Time}}</span>{{end}}
             {{if .Bookable}}<span class="tv-booked {{if .Booked}}is-booked{{else}}is-unbooked{{end}}">{{if .Booked}}✓ Booked{{else}}Not booked{{end}}</span>{{end}}
           </div>
-          <span class="tv-summary">{{.Summary}}</span>
+          <span class="tv-summary">{{.Short}}</span>
+          {{if .Detail}}<span class="tv-detail">{{.Detail}}</span>{{end}}
         </li>
         {{end}}
       </ul>

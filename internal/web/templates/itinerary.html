@@ -64,7 +64,7 @@
       {{if .Parks}}
       <div class="it-headline">
         <div class="it-headline-parks">
-          {{range $i, $p := .Parks}}{{if $i}}<span class="it-hop-sep" aria-hidden="true">→</span>{{end}}<button type="button" class="it-park it-kind-park" data-item-id="{{$p.ID}}" hx-get="/trips/{{$.TripID}}/itinerary/items/{{$p.ID}}/edit" hx-target="#panel" hx-swap="outerHTML"><span class="it-park-name">{{$p.Summary}}</span>{{if $p.Time}}<span class="it-time">{{$p.Time}}</span>{{end}}{{if $p.Detail}}<span class="it-detail">{{$p.Detail}}</span>{{end}}</button>{{end}}
+          {{range $i, $p := .Parks}}{{if $i}}<span class="it-hop-sep" aria-hidden="true">↓</span>{{end}}<button type="button" class="it-park it-kind-park" data-item-id="{{$p.ID}}" hx-get="/trips/{{$.TripID}}/itinerary/items/{{$p.ID}}/edit" hx-target="#panel" hx-swap="outerHTML"><span class="it-park-name">{{$p.Summary}}</span>{{if $p.Time}}<span class="it-time">{{$p.Time}}</span>{{end}}{{if $p.Detail}}<span class="it-detail">{{$p.Detail}}</span>{{end}}</button>{{end}}
         </div>
         <span class="it-headline-note">{{.Headline}}</span>
       </div>
@@ -76,7 +76,7 @@
           <button type="button" class="it-open" hx-get="/trips/{{$.TripID}}/itinerary/items/{{.ID}}/edit" hx-target="#panel" hx-swap="outerHTML">
             <span class="it-badge it-kind-{{.Kind}}">{{.Badge}}</span>
             {{if .Time}}<span class="it-time">{{.Time}}</span>{{end}}
-            <span class="it-summary">{{.Summary}}</span>
+            <span class="it-summary">{{.Short}}</span>
             {{if .Detail}}<span class="it-detail">{{.Detail}}</span>{{end}}
             {{if .Notes}}<span class="it-notes">{{.Notes}}</span>{{end}}
           </button>

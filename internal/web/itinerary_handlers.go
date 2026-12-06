@@ -37,6 +37,8 @@ type itineraryItemView struct {
 	Badge    string
 	Time     string
 	Summary  string
+	// Short is Summary without the kind prefix the Badge already shows.
+	Short    string
 	Detail   string
 	Notes    string
 	Bookable bool
@@ -104,7 +106,7 @@ func parkName(code string) string {
 func itemView(it itinerary.Item) itineraryItemView {
 	v := itineraryItemView{
 		ID: it.ID, Kind: string(it.Kind), Badge: addKindLabel(it.Kind),
-		Time: timeRange(it), Summary: it.Summary(), Notes: it.Notes,
+		Time: timeRange(it), Summary: it.Summary(), Short: shortSummary(it), Notes: it.Notes,
 		Bookable: it.Kind == itinerary.KindDining || it.Kind == itinerary.KindLightningLane,
 		Booked:   it.Booked,
 		Rev:      it.UpdatedAt.UnixNano(),
@@ -127,6 +129,15 @@ func itemView(it itinerary.Item) itineraryItemView {
 	}
 	v.Detail = strings.Join(detail, " · ")
 	return v
+}
+
+// shortSummary is the label to show beside a kind badge: Summary minus a
+// leading kind name the badge already states.
+func shortSummary(it itinerary.Item) string {
+	if it.Kind == itinerary.KindLightningLane && it.Title != "" {
+		return it.Title
+	}
+	return it.Summary()
 }
 
 func addKindLabel(k itinerary.Kind) string {

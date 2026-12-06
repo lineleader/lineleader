@@ -366,7 +366,7 @@ func TestItineraryGrid_ParkHoppingAndPartialDays(t *testing.T) {
 	if mk < 0 || ep < mk {
 		t.Fatalf("park hop order wrong (mk %d, ep %d)", mk, ep)
 	}
-	mustContain(t, body, "it-hop-sep", "→", "9:00 AM – 1:00 PM", "2:00 PM – 9:30 PM", "Hollywood Studios", "8:00 AM – 12:00 PM")
+	mustContain(t, body, "it-hop-sep", "↓", "9:00 AM – 1:00 PM", "2:00 PM – 9:30 PM", "Hollywood Studios", "8:00 AM – 12:00 PM")
 }
 
 func TestItinerary_NotFoundAndBadParams(t *testing.T) {
@@ -566,4 +566,26 @@ func TestTripList_LinksToItinerary(t *testing.T) {
 	id := itinTrip(t, ts.URL)
 	_, body := getBody(t, ts.URL+"/")
 	mustContain(t, body, fmt.Sprintf(`href="/trips/%d/itinerary"`, id))
+}
+
+func TestItineraryItems_LightningLaneSummaryDropsKindPrefix(t *testing.T) {
+	ts, _ := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL)
+	addItem(t, ts.URL, id, url.Values{"kind": {"lightning_lane"}, "day": {"2026-01-06"}, "title": {"Space Mountain"}, "park": {"MK"}, "ll_pass": {"single"}})
+	addItem(t, ts.URL, id, url.Values{"kind": {"dining"}, "day": {"2026-01-06"}, "title": {"Tiffins"}, "meal_slot": {"dinner"}, "party_size": {"4"}, "confirmation": {"ABC123"}})
+	for _, u := range []string{itinURL(ts.URL, id, "/days"), tvURL(ts.URL, id, "/days")} {
+		_, body := getBody(t, u)
+		mustContain(t, body, ">Space Mountain</span>", "Dinner · Tiffins")
+		mustNotContain(t, body, "Lightning Lane · Space Mountain")
+	}
+}
+
+func TestTV_ItemsShowDetailLine(t *testing.T) {
+	ts, _ := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL)
+	addItem(t, ts.URL, id, url.Values{"kind": {"dining"}, "day": {"2026-01-06"}, "title": {"Tiffins"}, "meal_slot": {"dinner"}, "party_size": {"4"}, "confirmation": {"ABC123"}})
+	_, body := getBody(t, tvURL(ts.URL, id, "/days"))
+	mustContain(t, body, `class="tv-detail"`, "Party of 4 · Conf. ABC123")
 }
