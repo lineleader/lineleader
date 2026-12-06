@@ -1242,3 +1242,212 @@ button:focus-visible {
 .login-form label { color: var(--text-dim); font-weight: var(--fw-semibold); }
 .login-form input { width: 100%; }
 .login-form button { align-self: flex-start; }
+
+/* ============================== Itinerary ==============================
+   Planner page (/trips/{id}/itinerary). Mobile-first: day cards stack
+   full-width; from tablet up they flow into a multi-column grid. Each kind
+   gets a subtle accent via --it-accent (palette tokens only), used for the
+   card edge and the badge tint. Booked uses a local "positive" green pair
+   because the palette has no success hue besides yellow (reserved for
+   points/highlights). */
+.itinerary-page {
+  --it-positive: oklch(55% 0.13 155);
+  --it-positive-tint: oklch(94% 0.05 155);
+  --it-positive-ink: oklch(32% 0.09 155);
+}
+@media (prefers-color-scheme: dark) {
+  .itinerary-page {
+    --it-positive: oklch(72% 0.14 155);
+    --it-positive-tint: oklch(30% 0.06 155);
+    --it-positive-ink: oklch(88% 0.08 155);
+  }
+}
+.it-header .it-range { color: var(--text-dim); font-weight: var(--fw-semibold); }
+.it-tv-link, .trip-itinerary {
+  color: var(--brand);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.it-tv-link:hover, .trip-itinerary:hover { background: var(--brand-tint); color: var(--brand-ink); }
+
+.it-meta { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-4); }
+.it-meta p { margin: 0; color: var(--text-dim); }
+.it-meta:empty { display: none; }
+.it-ll-opens strong { color: var(--accent-ink); background: var(--accent-tint); padding: 0.1rem 0.5rem; border-radius: var(--radius-pill); }
+.it-tally { font-variant-numeric: tabular-nums; }
+
+.it-days { display: grid; grid-template-columns: 1fr; gap: var(--sp-4); }
+@media (min-width: 700px) {
+  .it-days { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; }
+}
+
+.it-day {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.it-day-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-1) var(--sp-3); }
+.it-day-header h2 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-black); color: var(--text); }
+.it-resort { color: var(--text-mute); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+
+/* Per-kind accent. */
+.it-kind-park { --it-accent: var(--brand); }
+.it-kind-dining { --it-accent: var(--accent); }
+.it-kind-meal { --it-accent: var(--text-mute); }
+.it-kind-lightning_lane { --it-accent: var(--primary); }
+.it-kind-transport { --it-accent: var(--purple-300); }
+.it-kind-note { --it-accent: var(--border); }
+
+.it-headline { display: flex; flex-direction: column; gap: var(--sp-1); }
+.it-headline-parks { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-2); }
+.it-hop-sep { align-self: center; color: var(--text-mute); font-weight: var(--fw-black); }
+.it-headline-note { color: var(--text-mute); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tracking-wide); font-weight: var(--fw-bold); }
+.it-park {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  min-height: 44px;
+  flex: 1 1 auto;
+  background: var(--brand-tint);
+  color: var(--brand-ink);
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.85rem;
+}
+.it-park-name { font-size: var(--fs-lg); font-weight: var(--fw-black); line-height: var(--lh-tight); }
+
+.it-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.it-item {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-2);
+  border-left: 4px solid var(--it-accent, var(--border));
+  background: color-mix(in oklch, var(--it-accent, var(--border)) 8%, var(--surface));
+  border-radius: var(--radius-sm);
+}
+.it-kind-note.it-item { border-left-style: dashed; }
+.it-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem var(--sp-2);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.6rem;
+}
+.it-open:hover { box-shadow: none; transform: none; background: color-mix(in oklch, var(--it-accent, var(--border)) 14%, transparent); }
+.it-badge {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--it-accent, var(--border)) 22%, var(--surface));
+  color: var(--text-dim);
+}
+.it-time { font-variant-numeric: tabular-nums; color: var(--text-dim); font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
+.it-summary { font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.it-detail, .it-notes { flex-basis: 100%; color: var(--text-mute); font-size: var(--fs-sm); font-weight: var(--fw-regular); }
+.it-park .it-detail { flex-basis: auto; color: var(--brand-ink); }
+.it-notes { font-style: italic; white-space: pre-line; }
+
+.it-booked {
+  align-self: center;
+  min-height: 40px;
+  margin-right: var(--sp-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.it-booked.is-booked { background: var(--it-positive-tint); color: var(--it-positive-ink); border-color: var(--it-positive); }
+.it-booked.is-booked::before { content: "✓ "; }
+.it-booked.is-unbooked { background: transparent; color: var(--text-mute); border: 1px dashed var(--text-mute); }
+
+.it-empty { margin: 0; color: var(--text-mute); font-style: italic; }
+
+.it-add { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: auto; padding-top: var(--sp-1); border-top: 1px solid var(--border); }
+.it-add-btn {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0.3rem 0.7rem;
+  font-size: var(--fs-sm);
+  background: transparent;
+  color: var(--brand);
+  border-radius: var(--radius-pill);
+}
+.it-add-btn:hover { background: var(--brand-tint); }
+
+/* Add/edit form inside #panel. */
+.panel .it-form { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--sp-3); }
+.panel .it-form label { flex-direction: column; align-items: stretch; gap: var(--sp-1); font-size: var(--fs-sm); }
+.panel .it-form input[type="text"],
+.panel .it-form input[type="number"],
+.panel .it-form input[type="date"],
+.panel .it-form input[type="time"],
+.panel .it-form select,
+.panel .it-form textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.6rem;
+  min-height: 40px;
+  width: 100%;
+}
+.panel .it-form textarea { resize: vertical; }
+.panel .it-form .it-times { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.panel .it-form .it-check { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.panel .it-form .it-check input { width: 1.25rem; height: 1.25rem; min-height: 0; }
+.it-radios { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
+.it-radios legend { padding: 0; color: var(--text-dim); font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
+.panel .it-form .it-radio { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.panel .it-form .it-radio input { width: 1.25rem; height: 1.25rem; min-height: 0; }
+.it-form-actions { display: flex; gap: var(--sp-3); align-items: center; }
+.it-save {
+  min-height: 44px;
+  padding: 0.5rem 1.4rem;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: transparent;
+}
+.it-delete { min-height: 44px; margin-left: auto; color: var(--danger-ink); background: var(--danger-tint); border-color: var(--danger); }
+.panel .err { margin: 0 0 var(--sp-3); padding: 0.5rem 0.75rem; background: var(--danger-tint); color: var(--danger-ink); border-radius: var(--radius-sm); }
+
+/* On a phone #panel normally lands below the (long) day list, out of sight
+   when an Add button near the top is tapped. The itinerary form instead
+   slides up as a bottom sheet over the page. */
+@media (max-width: 640px) {
+  #panel.panel-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    width: 100%;
+    max-height: 88vh;
+    height: auto;
+    overflow-y: auto;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding: var(--sp-4);
+  }
+}

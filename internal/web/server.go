@@ -72,6 +72,7 @@ func NewServer(opts Options) http.Handler {
 		global: newGlobalFilters(opts.Config, opts.ConfigPath),
 		store:  opts.Ledger,
 		costs:  costs,
+		hub:    newHub(),
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthzHandler(opts.Ledger))
@@ -97,6 +98,16 @@ func NewServer(opts Options) http.Handler {
 	mux.HandleFunc("POST /trips/{id}/filters/roomtypes/{name}", h.toggleTripRoomTypeFilter)
 	mux.HandleFunc("DELETE /trips/{id}/filters", h.resetTripFilters)
 	mux.HandleFunc("GET /panel/close", h.closePanel)
+
+	mux.HandleFunc("GET /trips/{id}/itinerary", h.itineraryPage)
+	mux.HandleFunc("GET /trips/{id}/itinerary/days", h.itineraryDays)
+	mux.HandleFunc("GET /trips/{id}/itinerary/events", h.itineraryEvents)
+	mux.HandleFunc("GET /trips/{id}/itinerary/items/new", h.itineraryNewForm)
+	mux.HandleFunc("POST /trips/{id}/itinerary/items", h.itineraryCreate)
+	mux.HandleFunc("GET /trips/{id}/itinerary/items/{iid}/edit", h.itineraryEditForm)
+	mux.HandleFunc("POST /trips/{id}/itinerary/items/{iid}", h.itineraryUpdate)
+	mux.HandleFunc("DELETE /trips/{id}/itinerary/items/{iid}", h.itineraryDelete)
+	mux.HandleFunc("POST /trips/{id}/itinerary/items/{iid}/booked", h.itineraryToggleBooked)
 
 	lh := &ledgerHandlers{tmpl: tmpl, store: opts.Ledger, costs: costs}
 	mux.HandleFunc("GET /ledger", lh.page)

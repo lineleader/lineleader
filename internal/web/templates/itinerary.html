@@ -1,0 +1,223 @@
+{{/* itinerary_page is the full-page shell for GET /trips/{id}/itinerary.
+
+     Live refresh: #itinerary-days re-fetches itself on "itinerary-changed"
+     (raised on <body> by mutations' HX-Trigger header and by the SSE script
+     below). Only that region is ever swapped. The add/edit form lives in
+     #panel, OUTSIDE it, so a refresh caused by someone else's edit never
+     destroys what the user is typing. */}}
+{{define "itinerary_page"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head_meta"}}
+  <title>lineleader — {{.Name}} itinerary</title>
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <div class="trip-page itinerary-page">
+    <header>{{template "site_nav" (dict "Active" "trips")}}</header>
+    <main>
+      <header class="trip-header it-header">
+        <a class="trip-back" href="/trips/{{.TripID}}">← Trip</a>
+        <h1>{{.Name}}</h1>
+        <span class="it-range">{{.Range}}</span>
+        <a class="it-tv-link" href="/trips/{{.TripID}}/tv">TV view</a>
+      </header>
+      {{template "itinerary_days" .}}
+    </main>
+  </div>
+  <aside id="panel"></aside>
+  <script>
+  (function () {
+    if (!window.EventSource) return;
+    var es = new EventSource('/trips/{{.TripID}}/itinerary/events');
+    var hadError = false;
+    function refresh() { if (window.htmx) htmx.trigger(document.body, 'itinerary-changed'); }
+    es.addEventListener('itinerary', refresh);
+    es.addEventListener('error', function () { hadError = true; });
+    es.addEventListener('open', function () {
+      // A device that slept or lost signal reconnects on its own; catch up.
+      if (hadError) { hadError = false; refresh(); }
+    });
+  })();
+  </script>
+</body>
+</html>
+{{end}}
+
+{{/* itinerary_days is the live-refreshed region: stats + the day cards. */}}
+{{define "itinerary_days"}}
+<div id="itinerary-days" class="it-days-wrap"
+     hx-get="/trips/{{.TripID}}/itinerary/days"
+     hx-trigger="itinerary-changed from:body"
+     hx-swap="outerHTML">
+  <div class="it-meta">
+    {{if .LLOpens}}<p class="it-ll-opens">Lightning Lane selections open <strong>{{.LLOpens}}</strong></p>{{end}}
+    {{if .DiningTotal}}<p class="it-tally">Dining: {{.DiningBooked}} of {{.DiningTotal}} booked</p>{{end}}
+  </div>
+  <div class="it-days">
+    {{range .Days}}{{$day := .}}
+    <section class="it-day" aria-label="{{.Heading}}">
+      <header class="it-day-header">
+        <h2>{{.Heading}}</h2>
+        {{if .Resort}}<span class="it-resort">{{.Resort}}</span>{{end}}
+      </header>
+      {{if .Parks}}
+      <div class="it-headline">
+        <div class="it-headline-parks">
+          {{range $i, $p := .Parks}}{{if $i}}<span class="it-hop-sep" aria-hidden="true">→</span>{{end}}<button type="button" class="it-park it-kind-park" hx-get="/trips/{{$.TripID}}/itinerary/items/{{$p.ID}}/edit" hx-target="#panel" hx-swap="outerHTML"><span class="it-park-name">{{$p.Summary}}</span>{{if $p.Time}}<span class="it-time">{{$p.Time}}</span>{{end}}{{if $p.Detail}}<span class="it-detail">{{$p.Detail}}</span>{{end}}</button>{{end}}
+        </div>
+        <span class="it-headline-note">{{.Headline}}</span>
+      </div>
+      {{end}}
+      {{if .Items}}
+      <ul class="it-items">
+        {{range .Items}}
+        <li class="it-item it-kind-{{.Kind}}">
+          <button type="button" class="it-open" hx-get="/trips/{{$.TripID}}/itinerary/items/{{.ID}}/edit" hx-target="#panel" hx-swap="outerHTML">
+            <span class="it-badge it-kind-{{.Kind}}">{{.Badge}}</span>
+            {{if .Time}}<span class="it-time">{{.Time}}</span>{{end}}
+            <span class="it-summary">{{.Summary}}</span>
+            {{if .Detail}}<span class="it-detail">{{.Detail}}</span>{{end}}
+            {{if .Notes}}<span class="it-notes">{{.Notes}}</span>{{end}}
+          </button>
+          {{if .Bookable}}
+          <button type="button" class="it-booked {{if .Booked}}is-booked{{else}}is-unbooked{{end}}"
+                  aria-pressed="{{if .Booked}}true{{else}}false{{end}}"
+                  hx-post="/trips/{{$.TripID}}/itinerary/items/{{.ID}}/booked"
+                  hx-vals='{"booked": "{{if .Booked}}false{{else}}true{{end}}"}'
+                  hx-swap="none">{{if .Booked}}Booked{{else}}Not booked{{end}}</button>
+          {{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{end}}
+      {{if not (or .Items .Parks)}}<p class="it-empty">Nothing planned</p>{{end}}
+      <div class="it-add" role="group" aria-label="Add to {{.Heading}}">
+        {{range $.AddKinds}}<button type="button" class="it-add-btn" hx-get="/trips/{{$.TripID}}/itinerary/items/new?day={{$day.ISO}}&amp;kind={{.Value}}" hx-target="#panel" hx-swap="outerHTML">{{.Label}}</button>{{end}}
+      </div>
+    </section>
+    {{end}}
+  </div>
+</div>
+{{end}}
+
+{{/* itinerary_form is the add/edit form, rendered into #panel. Kind is
+     switchable only when adding (the select re-requests the form, keeping
+     the chosen day); when editing it is a fixed hidden field. Which fields
+     show is decided by .Kind alone. */}}
+{{define "itinerary_form"}}
+<aside id="panel" class="panel panel-sheet">
+  <header class="panel-header">
+    <h2>{{.Heading}}</h2>
+    <button type="button" hx-get="/panel/close" hx-target="#panel" hx-swap="outerHTML">Close</button>
+  </header>
+  {{if .Err}}<p class="err" role="alert">{{.Err}}</p>{{end}}
+  <form class="it-form"
+        {{if .ItemID}}hx-post="/trips/{{.TripID}}/itinerary/items/{{.ItemID}}"{{else}}hx-post="/trips/{{.TripID}}/itinerary/items"{{end}}
+        hx-target="#panel" hx-swap="outerHTML">
+    {{if .ItemID}}
+    <input type="hidden" name="kind" value="{{.Kind}}">
+    {{else}}
+    <label>Kind
+      <select name="kind"
+              hx-get="/trips/{{.TripID}}/itinerary/items/new"
+              hx-include="[name='day']"
+              hx-trigger="change"
+              hx-target="#panel" hx-swap="outerHTML">
+        {{range .Kinds}}<option value="{{.Value}}"{{if eq .Value $.Kind}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    {{end}}
+
+    <label>Day <input type="date" name="day" value="{{.Day}}" required></label>
+
+    {{if eq .Kind "park"}}
+    <label>Park
+      <select name="park" required>
+        <option value="">Choose a park</option>
+        {{range .Groups}}<optgroup label="{{.Label}}">{{range .Parks}}<option value="{{.Value}}"{{if eq .Value $.Park}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
+      </select>
+    </label>
+    <label>Label (optional) <input type="text" name="title" value="{{.Title}}" autocomplete="off"></label>
+    {{end}}
+
+    {{if eq .Kind "dining"}}
+    <label>Restaurant <input type="text" name="title" value="{{.Title}}" list="it-titles" autocomplete="off" required></label>
+    <datalist id="it-titles">{{range .Titles}}<option value="{{.}}">{{end}}</datalist>
+    <label>Meal
+      <select name="meal_slot"><option value="">Any</option>
+        {{range .Slots}}<option value="{{.Value}}"{{if eq .Value $.Slot}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    {{template "itinerary_park_select" .}}
+    <label>Party size <input type="number" name="party_size" min="0" max="99" value="{{.Party}}" inputmode="numeric"></label>
+    {{end}}
+
+    {{if eq .Kind "meal"}}
+    <label>Meal
+      <select name="meal_slot" required><option value="">Choose…</option>
+        {{range .Slots}}<option value="{{.Value}}"{{if eq .Value $.Slot}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <fieldset class="it-radios"><legend>Source</legend>
+      {{range .Sources}}<label class="it-radio"><input type="radio" name="meal_source" value="{{.Value}}"{{if eq .Value $.Source}} checked{{end}} required> {{.Label}}</label>{{end}}
+    </fieldset>
+    <label>What we're making <input type="text" name="title" value="{{.Title}}" autocomplete="off"></label>
+    {{end}}
+
+    {{if eq .Kind "lightning_lane"}}
+    <label>Attraction <input type="text" name="title" value="{{.Title}}" list="it-titles" autocomplete="off" required></label>
+    <datalist id="it-titles">{{range .Titles}}<option value="{{.}}">{{end}}</datalist>
+    {{template "itinerary_park_select" .}}
+    <label>Pass
+      <select name="ll_pass"><option value="">Unspecified</option>
+        {{range .Passes}}<option value="{{.Value}}"{{if eq .Value $.Pass}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    {{end}}
+
+    {{if eq .Kind "transport"}}
+    <label>Mode
+      <select name="transport_mode" required><option value="">Choose…</option>
+        {{range .Modes}}<option value="{{.Value}}"{{if eq .Value $.Mode}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <label>From <input type="text" name="origin" value="{{.Origin}}" list="it-places" autocomplete="off" required></label>
+    <label>To <input type="text" name="destination" value="{{.Dest}}" list="it-places" autocomplete="off" required></label>
+    <datalist id="it-places">{{range .Places}}<option value="{{.}}">{{end}}</datalist>
+    {{end}}
+
+    {{if eq .Kind "note"}}
+    <label>Note <input type="text" name="title" value="{{.Title}}" autocomplete="off" required></label>
+    {{end}}
+
+    <div class="it-times">
+      <label>{{if eq .Kind "lightning_lane"}}Return from{{else}}Start{{end}} <input type="time" name="start" value="{{.Start}}"></label>
+      <label>{{if eq .Kind "lightning_lane"}}Return until{{else}}End{{end}} <input type="time" name="end" value="{{.End}}"></label>
+    </div>
+
+    {{if or (eq .Kind "dining") (eq .Kind "lightning_lane")}}
+    <label class="it-check"><input type="checkbox" name="booked" value="true"{{if .Booked}} checked{{end}}> Booked</label>
+    <label>Confirmation # <input type="text" name="confirmation" value="{{.Conf}}" autocomplete="off"></label>
+    {{end}}
+
+    <label>Notes <textarea name="notes" rows="3">{{.Notes}}</textarea></label>
+
+    <div class="it-form-actions">
+      <button type="submit" class="it-save">{{if .ItemID}}Save{{else}}Add{{end}}</button>
+      {{if .ItemID}}<button type="button" class="it-delete"
+              hx-delete="/trips/{{.TripID}}/itinerary/items/{{.ItemID}}"
+              hx-confirm="Delete this item?"
+              hx-target="#panel" hx-swap="outerHTML">Delete</button>{{end}}
+    </div>
+  </form>
+</aside>
+{{end}}
+
+{{define "itinerary_park_select"}}
+<label>Park (optional)
+  <select name="park"><option value="">Not specified</option>
+    {{range .Groups}}<optgroup label="{{.Label}}">{{range .Parks}}<option value="{{.Value}}"{{if eq .Value $.Park}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
+  </select>
+</label>
+{{end}}

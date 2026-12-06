@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/lineleader/lineleader/internal/dvc"
 	"github.com/lineleader/lineleader/internal/ledger"
@@ -23,6 +24,11 @@ type handlers struct {
 	global *globalFilters
 	store  *ledger.Store
 	costs  *costProvider
+
+	// hub fans itinerary changes out to SSE clients; sseHeartbeat is the
+	// keep-alive ping interval (zero = default; tests shorten it).
+	hub          *hub
+	sseHeartbeat time.Duration
 }
 
 // render executes one named template against w.

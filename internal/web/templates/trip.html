@@ -8,6 +8,7 @@
       {{if .Booked}}Booked{{else if .PartlyBooked}}Partly booked{{else}}Planning{{end}}
     </span>
     {{template "book_controls" .}}
+    <a class="trip-itinerary" href="/trips/{{.ID}}/itinerary">Itinerary</a>
     <button type="button"
             class="trip-filters"
             hx-get="/trips/{{.ID}}/filters"
