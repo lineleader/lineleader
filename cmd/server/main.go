@@ -18,8 +18,11 @@ import (
 	"github.com/lineleader/lineleader/internal/web"
 )
 
-// Timeouts sized for an htmx app: plain request/response cycles, no
-// streaming or long-poll connections to keep alive.
+// Timeouts sized for an htmx app's plain request/response cycles. The one
+// exception is the itinerary Server-Sent Events stream
+// (/trips/{id}/itinerary/events), a long-lived connection: that handler
+// clears the read and write deadlines for its own connection, so these
+// global values stay tight for everything else.
 const (
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 10 * time.Second
