@@ -441,7 +441,22 @@ func (h *handlers) itineraryNewForm(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad kind", http.StatusBadRequest)
 		return
 	}
-	h.renderItemForm(w, r, t.ID, itinerary.Item{Kind: kind, Day: day}, "", false)
+	// Switching kind in the add form re-requests this endpoint; carry over
+	// the fields every kind shares so nothing already typed is lost. Times
+	// that do not parse are dropped rather than failing the switch.
+	q := r.URL.Query()
+	it := itinerary.Item{Kind: kind, Day: day, Title: q.Get("title"), Notes: q.Get("notes")}
+	if s := strings.TrimSpace(q.Get("start")); s != "" {
+		if tod, err := itinerary.ParseTimeOfDay(s); err == nil {
+			it.Start = &tod
+		}
+	}
+	if s := strings.TrimSpace(q.Get("end")); s != "" {
+		if tod, err := itinerary.ParseTimeOfDay(s); err == nil {
+			it.End = &tod
+		}
+	}
+	h.renderItemForm(w, r, t.ID, it, "", false)
 }
 
 // itineraryEditForm handles GET /trips/{id}/itinerary/items/{iid}/edit.

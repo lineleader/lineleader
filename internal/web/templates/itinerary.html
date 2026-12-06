@@ -64,7 +64,7 @@
       {{if .Parks}}
       <div class="it-headline">
         <div class="it-headline-parks">
-          {{range $i, $p := .Parks}}{{if $i}}<span class="it-hop-sep" aria-hidden="true">→</span>{{end}}<button type="button" class="it-park it-kind-park" hx-get="/trips/{{$.TripID}}/itinerary/items/{{$p.ID}}/edit" hx-target="#panel" hx-swap="outerHTML"><span class="it-park-name">{{$p.Summary}}</span>{{if $p.Time}}<span class="it-time">{{$p.Time}}</span>{{end}}{{if $p.Detail}}<span class="it-detail">{{$p.Detail}}</span>{{end}}</button>{{end}}
+          {{range $i, $p := .Parks}}{{if $i}}<span class="it-hop-sep" aria-hidden="true">→</span>{{end}}<button type="button" class="it-park it-kind-park" data-item-id="{{$p.ID}}" hx-get="/trips/{{$.TripID}}/itinerary/items/{{$p.ID}}/edit" hx-target="#panel" hx-swap="outerHTML"><span class="it-park-name">{{$p.Summary}}</span>{{if $p.Time}}<span class="it-time">{{$p.Time}}</span>{{end}}{{if $p.Detail}}<span class="it-detail">{{$p.Detail}}</span>{{end}}</button>{{end}}
         </div>
         <span class="it-headline-note">{{.Headline}}</span>
       </div>
@@ -72,7 +72,7 @@
       {{if .Items}}
       <ul class="it-items">
         {{range .Items}}
-        <li class="it-item it-kind-{{.Kind}}">
+        <li class="it-item it-kind-{{.Kind}}" data-item-id="{{.ID}}">
           <button type="button" class="it-open" hx-get="/trips/{{$.TripID}}/itinerary/items/{{.ID}}/edit" hx-target="#panel" hx-swap="outerHTML">
             <span class="it-badge it-kind-{{.Kind}}">{{.Badge}}</span>
             {{if .Time}}<span class="it-time">{{.Time}}</span>{{end}}
@@ -103,7 +103,7 @@
 
 {{/* itinerary_form is the add/edit form, rendered into #panel. Kind is
      switchable only when adding (the select re-requests the form, keeping
-     the chosen day); when editing it is a fixed hidden field. Which fields
+     the chosen day and any start/end/title/notes already typed); when editing it is a fixed hidden field. Which fields
      show is decided by .Kind alone. */}}
 {{define "itinerary_form"}}
 <aside id="panel" class="panel panel-sheet">
@@ -121,7 +121,7 @@
     <label>Kind
       <select name="kind"
               hx-get="/trips/{{.TripID}}/itinerary/items/new"
-              hx-include="[name='day']"
+              hx-include="[name='day'], [name='start'], [name='end'], [name='title'], [name='notes']"
               hx-trigger="change"
               hx-target="#panel" hx-swap="outerHTML">
         {{range .Kinds}}<option value="{{.Value}}"{{if eq .Value $.Kind}} selected{{end}}>{{.Label}}</option>{{end}}
