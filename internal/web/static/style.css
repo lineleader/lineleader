@@ -1569,9 +1569,9 @@ button:focus-visible {
   border-radius: calc(var(--u) * 0.4);
 }
 .tv-item.it-kind-note { border-left-style: dashed; }
-.tv-item-top { display: flex; align-items: center; gap: 0 calc(var(--u) * 0.5); min-width: 0; }
+.tv-item-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--u) * 0.5); min-width: 0; }
 .tv-badge { white-space: nowrap; font-size: calc(var(--u) * 0.75); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: var(--tracking-wide); color: var(--text-dim); }
-.tv-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--fw-bold); color: var(--text-dim); font-size: calc(var(--u) * 0.95); }
+.tv-time { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; font-weight: var(--fw-bold); color: var(--text-dim); font-size: calc(var(--u) * 0.95); }
 .tv-summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-weight: var(--fw-bold); overflow: hidden; overflow-wrap: anywhere; }
 .tv-detail { display: block; color: var(--text-mute); font-size: calc(var(--u) * 0.8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-booked { margin-left: auto; font-size: calc(var(--u) * 0.8); font-weight: var(--fw-black); white-space: nowrap; padding: 0 0.6em; border-radius: var(--radius-pill); }

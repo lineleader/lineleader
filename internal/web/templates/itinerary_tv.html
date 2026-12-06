@@ -102,9 +102,9 @@
         <li class="tv-item it-kind-{{.Kind}}" data-item-id="{{.ID}}" data-rev="{{.Rev}}">
           <div class="tv-item-top">
             <span class="tv-badge">{{.Badge}}</span>
-            {{if .Time}}<span class="tv-time">{{.Time}}</span>{{end}}
             {{if .Bookable}}<span class="tv-booked {{if .Booked}}is-booked{{else}}is-unbooked{{end}}">{{if .Booked}}✓ Booked{{else}}Not booked{{end}}</span>{{end}}
           </div>
+          {{if .Time}}<span class="tv-time">{{.Time}}</span>{{end}}
           <span class="tv-summary">{{.Short}}</span>
           {{if .Detail}}<span class="tv-detail">{{.Detail}}</span>{{end}}
         </li>
