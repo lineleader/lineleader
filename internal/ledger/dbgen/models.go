@@ -38,6 +38,28 @@ type Entry struct {
 	ContractID  sql.NullInt64
 }
 
+type ItineraryItem struct {
+	ID            int64
+	TripID        int64
+	Day           time.Time
+	Kind          string
+	StartTime     sql.NullTime
+	EndTime       sql.NullTime
+	Title         string
+	Park          string
+	MealSlot      string
+	MealSource    string
+	LlPass        string
+	Booked        bool
+	Confirmation  string
+	PartySize     int32
+	TransportMode string
+	Origin        string
+	Destination   string
+	Notes         string
+	UpdatedAt     time.Time
+}
+
 type Trip struct {
 	ID               int64
 	Name             string

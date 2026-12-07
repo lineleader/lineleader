@@ -185,6 +185,39 @@
   }
 }
 
+/* Forced dark scheme (the TV view, meant for a dim living room): the same
+   values as the media block above, applied by class instead of by OS
+   preference. KEEP THE TWO IN SYNC. */
+html.theme-dark {
+  color-scheme: dark;
+  --bg:        oklch(19% 0.02  255);
+  --surface:   oklch(23% 0.024 255);
+  --surface-2: oklch(28% 0.026 255);
+  --border:    oklch(36% 0.026 255);
+  --text:      oklch(94% 0.01  220);
+  --text-dim:  oklch(82% 0.016 230);
+  --text-mute: oklch(70% 0.02  240);
+
+  --primary-strong: var(--orange-300);
+  --primary-tint:   oklch(32% 0.07 40);
+  --primary-ink:    var(--orange-100);
+
+  --brand:      var(--purple-300);
+  --brand-tint: oklch(32% 0.07 266);
+  --brand-ink:  var(--purple-100);
+
+  --accent-tint: oklch(31% 0.06 95);
+  --accent-ink:  var(--yellow-300);
+
+  --danger:      oklch(70% 0.15 24);
+  --danger-tint: oklch(31% 0.07 24);
+  --danger-ink:  oklch(88% 0.06 25);
+
+  --shadow-sm:    0 1px 3px oklch(0% 0 0 / 0.35);
+  --shadow:       0 4px 16px oklch(0% 0 0 / 0.4);
+  --shadow-panel: 0 8px 32px oklch(0% 0 0 / 0.5);
+}
+
 * { box-sizing: border-box; }
 
 body {
@@ -1242,3 +1275,332 @@ button:focus-visible {
 .login-form label { color: var(--text-dim); font-weight: var(--fw-semibold); }
 .login-form input { width: 100%; }
 .login-form button { align-self: flex-start; }
+
+/* ============================== Itinerary ==============================
+   Planner page (/trips/{id}/itinerary). Mobile-first: day cards stack
+   full-width; from tablet up they flow into a multi-column grid. Each kind
+   gets a subtle accent via --it-accent (palette tokens only), used for the
+   card edge and the badge tint. Booked uses a local "positive" green pair
+   because the palette has no success hue besides yellow (reserved for
+   points/highlights). */
+.itinerary-page {
+  --it-positive: oklch(55% 0.13 155);
+  --it-positive-tint: oklch(94% 0.05 155);
+  --it-positive-ink: oklch(32% 0.09 155);
+}
+@media (prefers-color-scheme: dark) {
+  .itinerary-page {
+    --it-positive: oklch(72% 0.14 155);
+    --it-positive-tint: oklch(30% 0.06 155);
+    --it-positive-ink: oklch(88% 0.08 155);
+  }
+}
+.it-header .it-range { color: var(--text-dim); font-weight: var(--fw-semibold); }
+.it-tv-link, .trip-itinerary {
+  color: var(--brand);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.it-tv-link:hover, .trip-itinerary:hover { background: var(--brand-tint); color: var(--brand-ink); }
+
+.it-meta { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-4); }
+.it-meta p { margin: 0; color: var(--text-dim); }
+.it-meta:empty { display: none; }
+.it-ll-opens strong { color: var(--accent-ink); background: var(--accent-tint); padding: 0.1rem 0.5rem; border-radius: var(--radius-pill); }
+.it-tally { font-variant-numeric: tabular-nums; }
+
+.it-days { display: grid; grid-template-columns: 1fr; gap: var(--sp-4); }
+@media (min-width: 700px) {
+  .it-days { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; }
+}
+
+.it-day {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.it-day-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-1) var(--sp-3); }
+.it-day-header h2 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-black); color: var(--text); }
+.it-resort { color: var(--text-mute); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+
+/* Per-kind accent. */
+.it-kind-park { --it-accent: var(--brand); }
+.it-kind-dining { --it-accent: var(--accent); }
+.it-kind-meal { --it-accent: var(--text-mute); }
+.it-kind-lightning_lane { --it-accent: var(--primary); }
+.it-kind-transport { --it-accent: var(--purple-300); }
+.it-kind-note { --it-accent: var(--border); }
+
+.it-headline { display: flex; flex-direction: column; gap: var(--sp-1); }
+.it-headline-parks { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); }
+.it-hop-sep { align-self: center; line-height: 1; color: var(--text-mute); font-weight: var(--fw-black); }
+.it-headline-note { color: var(--text-mute); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tracking-wide); font-weight: var(--fw-bold); }
+.it-park {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  min-height: 44px;
+  flex: 1 1 auto;
+  background: var(--brand-tint);
+  color: var(--brand-ink);
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.85rem;
+}
+.it-park-name { font-size: var(--fs-lg); font-weight: var(--fw-black); line-height: var(--lh-tight); }
+
+.it-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.it-item {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-2);
+  border-left: 4px solid var(--it-accent, var(--border));
+  background: color-mix(in oklch, var(--it-accent, var(--border)) 8%, var(--surface));
+  border-radius: var(--radius-sm);
+}
+.it-kind-note.it-item { border-left-style: dashed; }
+.it-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem var(--sp-2);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.6rem;
+}
+.it-open:hover { box-shadow: none; transform: none; background: color-mix(in oklch, var(--it-accent, var(--border)) 14%, transparent); }
+.it-badge {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--it-accent, var(--border)) 22%, var(--surface));
+  color: var(--text-dim);
+}
+.it-time { font-variant-numeric: tabular-nums; color: var(--text-dim); font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
+.it-summary { font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.it-detail, .it-notes { flex-basis: 100%; color: var(--text-mute); font-size: var(--fs-sm); font-weight: var(--fw-regular); }
+.it-park .it-detail { flex-basis: auto; color: var(--brand-ink); }
+.it-notes { font-style: italic; white-space: pre-line; }
+
+.it-booked {
+  align-self: center;
+  min-height: 40px;
+  margin-right: var(--sp-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.it-booked.is-booked { background: var(--it-positive-tint); color: var(--it-positive-ink); border-color: var(--it-positive); }
+.it-booked.is-booked::before { content: "✓ "; }
+.it-booked.is-unbooked { background: transparent; color: var(--text-mute); border: 1px dashed var(--text-mute); }
+
+.it-empty { margin: 0; color: var(--text-mute); font-style: italic; }
+
+.it-add { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: auto; padding-top: var(--sp-1); border-top: 1px solid var(--border); }
+.it-add-btn {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0.3rem 0.7rem;
+  font-size: var(--fs-sm);
+  background: transparent;
+  color: var(--brand);
+  border-radius: var(--radius-pill);
+}
+.it-add-btn:hover { background: var(--brand-tint); }
+
+/* Add/edit form inside #panel. */
+.panel .it-form { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--sp-3); }
+.panel .it-form label { flex-direction: column; align-items: stretch; gap: var(--sp-1); font-size: var(--fs-sm); }
+.panel .it-form input[type="text"],
+.panel .it-form input[type="number"],
+.panel .it-form input[type="date"],
+.panel .it-form input[type="time"],
+.panel .it-form select,
+.panel .it-form textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.6rem;
+  min-height: 40px;
+  width: 100%;
+}
+.panel .it-form textarea { resize: vertical; }
+.panel .it-form .it-times { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.panel .it-form .it-check { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.panel .it-form .it-check input { width: 1.25rem; height: 1.25rem; min-height: 0; }
+.it-radios { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
+.it-radios legend { padding: 0; color: var(--text-dim); font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
+.panel .it-form .it-radio { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.panel .it-form .it-radio input { width: 1.25rem; height: 1.25rem; min-height: 0; }
+.it-form-actions { display: flex; gap: var(--sp-3); align-items: center; }
+.it-save {
+  min-height: 44px;
+  padding: 0.5rem 1.4rem;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: transparent;
+}
+.it-delete { min-height: 44px; margin-left: auto; color: var(--danger-ink); background: var(--danger-tint); border-color: var(--danger); }
+.panel .err { margin: 0 0 var(--sp-3); padding: 0.5rem 0.75rem; background: var(--danger-tint); color: var(--danger-ink); border-radius: var(--radius-sm); }
+
+/* On a phone #panel normally lands below the (long) day list, out of sight
+   when an Add button near the top is tapped. The itinerary form instead
+   slides up as a bottom sheet over the page. */
+@media (max-width: 640px) {
+  #panel.panel-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    width: 100%;
+    max-height: 88vh;
+    height: auto;
+    overflow-y: auto;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding: var(--sp-4);
+  }
+}
+
+/* ============================== TV view ==============================
+   /trips/{id}/tv: read-only, whole-trip grid for a 10-foot screen. Always
+   dark (html.theme-dark). Everything is sized from --u, a unit that scales
+   with the viewport so 1080p and 4K both read well. The page never
+   scrolls: columns fill 100dvh and anything that does not fit is clipped. */
+.tv-body { display: block; overflow: hidden; height: 100dvh; }
+.tv {
+  --u: clamp(12px, calc(0.7vw + 0.6vh), 48px);
+  --it-positive: oklch(72% 0.14 155);
+  --it-positive-tint: oklch(30% 0.06 155);
+  --it-positive-ink: oklch(88% 0.08 155);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.6);
+  padding: calc(var(--u) * 0.7);
+  overflow: hidden;
+  font-size: calc(var(--u) * 1.05);
+  line-height: 1.25;
+  background: var(--bg);
+  color: var(--text);
+}
+.tv-header { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--u) * 1.6); }
+.tv-header h1 { margin: 0; font-size: calc(var(--u) * 1.9); font-weight: var(--fw-black); }
+.tv-range { color: var(--text-dim); font-weight: var(--fw-semibold); }
+.tv-ll strong { color: var(--accent-ink); background: var(--accent-tint); padding: 0 0.5em; border-radius: var(--radius-pill); }
+.tv-tally { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: var(--fw-bold); }
+
+.tv-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--tv-cols, 1), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--tv-rows, 1), minmax(0, 1fr));
+  grid-auto-flow: row;
+  gap: calc(var(--u) * 0.5);
+}
+.tv-day {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.45);
+  padding: calc(var(--u) * 0.6);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: calc(var(--u) * 0.8);
+}
+.tv-day-header { flex: none; display: flex; flex-direction: column; padding-bottom: calc(var(--u) * 0.3); border-bottom: 2px solid var(--border); }
+.tv-day-header h2 { margin: 0; font-size: calc(var(--u) * 1.3); font-weight: var(--fw-black); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-wd { color: var(--brand); }
+.tv-resort { color: var(--text-mute); font-size: calc(var(--u) * 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-today { border-color: var(--accent); }
+.tv-today .tv-day-header { background: var(--accent); color: var(--on-accent); margin: calc(var(--u) * -0.6) calc(var(--u) * -0.6) 0; padding: calc(var(--u) * 0.4) calc(var(--u) * 0.6); border-radius: calc(var(--u) * 0.6) calc(var(--u) * 0.6) 0 0; border-bottom: 0; }
+.tv-today .tv-wd, .tv-today .tv-resort { color: var(--on-accent); }
+
+.tv-headline { flex: none; display: flex; flex-direction: column; gap: calc(var(--u) * 0.2); }
+.tv-headline-parks { display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--u) * 0.3); }
+.tv-hop-sep { align-self: center; line-height: 1; font-size: calc(var(--u) * 1.6); font-weight: var(--fw-black); color: var(--text-mute); }
+.tv-park {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 0.4) calc(var(--u) * 0.6);
+  background: var(--it-accent);
+  color: var(--on-brand);
+  border-radius: calc(var(--u) * 0.5);
+}
+.tv-park-name { font-size: calc(var(--u) * 1.7); font-weight: var(--fw-black); line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tv-park .tv-time { color: var(--on-brand); font-size: calc(var(--u) * 1); }
+.tv-headline-note { color: var(--text-mute); font-size: calc(var(--u) * 0.75); text-transform: uppercase; letter-spacing: var(--tracking-wide); font-weight: var(--fw-bold); }
+
+.tv-items { list-style: none; margin: 0; padding: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: calc(var(--u) * 0.35); }
+.tv-item {
+  flex: none;
+  min-width: 0;
+  padding: calc(var(--u) * 0.25) calc(var(--u) * 0.5);
+  border-left: calc(var(--u) * 0.25) solid var(--it-accent, var(--border));
+  background: color-mix(in oklch, var(--it-accent, var(--border)) 12%, var(--surface));
+  border-radius: calc(var(--u) * 0.4);
+}
+.tv-item.it-kind-note { border-left-style: dashed; }
+.tv-item-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--u) * 0.5); min-width: 0; }
+.tv-badge { white-space: nowrap; font-size: calc(var(--u) * 0.75); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: var(--tracking-wide); color: var(--text-dim); }
+.tv-time { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; font-weight: var(--fw-bold); color: var(--text-dim); font-size: calc(var(--u) * 0.95); }
+.tv-summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-weight: var(--fw-bold); overflow: hidden; overflow-wrap: anywhere; }
+.tv-detail { display: block; color: var(--text-mute); font-size: calc(var(--u) * 0.8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-booked { margin-left: auto; font-size: calc(var(--u) * 0.8); font-weight: var(--fw-black); white-space: nowrap; padding: 0 0.6em; border-radius: var(--radius-pill); }
+.tv-booked.is-booked { background: var(--it-positive-tint); color: var(--it-positive-ink); border: 2px solid var(--it-positive); }
+.tv-booked.is-unbooked { color: var(--danger-ink); border: 2px dashed var(--danger); }
+.tv-empty { margin: 0; color: var(--text-mute); font-style: italic; }
+
+/* Highlight an item that was just added or changed by someone else. */
+@keyframes tv-flash {
+  0%, 70% { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 4px var(--accent); }
+  100% { box-shadow: 0 0 0 4px transparent; }
+}
+.tv-flash { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .tv-flash { animation: tv-flash 2.5s ease-out; }
+  .tv-flash * { color: inherit; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-flash { outline: 4px solid var(--accent); outline-offset: 2px; }
+}
+
+/* Compact itinerary link beside a trip's name in the trips list. */
+.trip-itinerary-sm { padding: 0.1rem 0.5rem; font-size: var(--fs-xs); margin-left: var(--sp-2); }
+
+/* Phone: back + TV link on row 1, full-width title on row 2, dates on row 3. */
+@media (max-width: 640px) {
+  .it-header { display: grid; grid-template-columns: 1fr auto; gap: var(--sp-2) var(--sp-3); align-items: center; }
+  .it-header .trip-back { grid-row: 1; grid-column: 1; }
+  .it-header .it-tv-link { grid-row: 1; grid-column: 2; }
+  .it-header h1 { grid-row: 2; grid-column: 1 / -1; }
+  .it-header .it-range { grid-row: 3; grid-column: 1 / -1; }
+}

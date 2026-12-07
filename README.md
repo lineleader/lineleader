@@ -220,7 +220,8 @@ just stop the container), run `docker compose down -v`.
 
 ### Schema conventions
 
-**Tables are named in the singular** — `contract`, `entry`, `dues_rate` — for
+**Tables are named in the singular** — `contract`, `entry`, `dues_rate`,
+`itinerary_item` — for
 the single row they hold, not the collection. Every table added from now on
 follows this; migration `00003_singular_table_names.sql` renamed the original
 three, which were plural.
@@ -367,6 +368,77 @@ make test-db
 export LEDGER_TEST_DSN=postgres://postgres:test@localhost:5433/lineleader_test?sslmode=disable
 make test
 ```
+
+## Itinerary
+
+Each trip has a day-by-day itinerary (`internal/itinerary/`, stored in the
+`itinerary_item` table, one row per item) edited at
+`/trips/{id}/itinerary`. It tracks:
+
+- **Park days**: full, partial (with a time window) or hopping (two or more
+  parks in a day, shown `A → B`). The park is the headline of the day.
+- **Dining reservations**, with a booked status and confirmation number.
+- **Meals** eaten in the room or packed, by slot (breakfast, lunch, ...).
+- **Lightning Lanes**, pre-selected, with a booked status and a return
+  window. Selections open 7 days before check-in; the page shows that date
+  once the trip has a stay.
+- **Transportation legs** (monorail, bus, ...) and free-form **notes**.
+
+Days are derived rather than stored: the range is the stays' earliest
+check-in through latest check-out, falling back to the trip's own date
+window when it has no stays, and widened to include any item dated outside
+it. Each day shows the resort whose stay covers it.
+
+### Live sync
+
+Several people can plan at once. Every mutation publishes to an in-process
+hub (`internal/web/hub.go`), and each open page listens on a Server-Sent
+Events stream, `GET /trips/{id}/itinerary/events`. On an event the page
+re-fetches only its day grid, never the add/edit form, so nobody loses what
+they are typing. A reconnecting stream also triggers a refresh.
+
+Things to know when running it:
+
+- The hub is in memory, so it assumes a **single server process**. Scaling
+  to several would need something shared (e.g. Postgres LISTEN/NOTIFY).
+- `cmd/server` sets short read/write deadlines for ordinary requests. The
+  events handler clears both for its own connection only; every other route
+  keeps them. A heartbeat comment is sent every 25s.
+- A reverse proxy in front must not buffer `text/event-stream` responses
+  (the handler sends `X-Accel-Buffering: no` for nginx). Caddy's
+  `reverse_proxy` flushes event streams immediately, so the stock deployment
+  needs nothing.
+- The stream goes through normal auth like every other route.
+
+### TV view
+
+`/trips/{id}/tv` is a read-only display of the whole trip for a living-room
+TV: every day on screen at once (up to 7 days in one row, 8-14 in two rows,
+more in three), each with its park headline, items, and Booked / Not booked
+status. It is always dark and has no controls. It updates live from the same
+event stream (plus a refresh every 60 seconds as a safety net), flashes
+items that were just added or changed, and asks the browser to keep the
+screen awake.
+
+To use it: log in once in the TV's browser (the session cookie persists),
+open `/trips/{id}/tv`, and go full screen. Edit from a phone or laptop and
+the TV follows.
+
+### Routes
+
+| Route | Purpose |
+| --- | --- |
+| `GET /trips/{id}/itinerary` | planner page |
+| `GET /trips/{id}/itinerary/days` | day grid fragment (live-refreshed region) |
+| `GET /trips/{id}/itinerary/events` | SSE stream, one event per change |
+| `GET /trips/{id}/itinerary/items/new?day=&kind=` | add form (also keeps typed shared fields when the kind changes) |
+| `POST /trips/{id}/itinerary/items` | create an item |
+| `GET /trips/{id}/itinerary/items/{iid}/edit` | edit form |
+| `POST /trips/{id}/itinerary/items/{iid}` | update an item |
+| `DELETE /trips/{id}/itinerary/items/{iid}` | delete an item |
+| `POST /trips/{id}/itinerary/items/{iid}/booked` | set booked (`booked=true\|false`) on dining / Lightning Lane |
+| `GET /trips/{id}/tv` | TV view page |
+| `GET /trips/{id}/tv/days` | TV view fragment (live-refreshed region) |
 
 ## Deployment
 

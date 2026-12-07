@@ -76,6 +76,16 @@ by Caddy on the `traefik` tailnet node
 5. **Add the Caddy block** from `deploy/Caddyfile.snippet` to the Caddy
    config on the `traefik` node, then reload Caddy.
 
+   The itinerary's live sync holds a long-lived `text/event-stream`
+   response open per browser tab
+   (`/trips/{id}/itinerary/events`). The snippet needs no changes for
+   it: Caddy's `reverse_proxy` flushes event streams immediately and sets
+   no response timeout by default, and the app sends a heartbeat every 25s
+   and lifts its own write/read deadline for that route. Only if you add
+   response buffering or a short `transport` / `response_header_timeout`
+   in front of it would live updates stall or drop (the pages still work,
+   they just stop updating live).
+
 6. **Make sure percival can pull from GHCR.** Packages under the
    `lineleader` org are private — `ghcr.io/lineleader/wall-e` returns 403
    to an anonymous pull — so percival (or dockhand) needs registry
