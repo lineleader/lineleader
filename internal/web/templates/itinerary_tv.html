@@ -92,9 +92,10 @@
         {{if .Resort}}<span class="tv-resort">{{.Resort}}</span>{{end}}
       </header>
       {{range $i, $seg := .Segments}}
-      {{if $i}}<span class="tv-hop-sep" aria-hidden="true">↓</span>{{end}}
+      {{if $i}}<div class="tv-hop-sep"><span aria-hidden="true">↓</span>{{if $seg.HopLabel}}<span class="tv-day-label">{{$seg.HopLabel}}</span>{{end}}</div>{{end}}
       <div class="tv-segment">
         {{with $seg.Park}}<div class="tv-park it-kind-park" data-item-id="{{.ID}}" data-rev="{{.Rev}}"><span class="tv-park-name">{{.Summary}}</span>{{if .Time}}<span class="tv-time">{{.Time}}</span>{{end}}</div>{{end}}
+        {{if $seg.Label}}<span class="tv-day-label">{{$seg.Label}}</span>{{end}}
         {{if $seg.Items}}<ul class="tv-items">{{range $seg.Items}}{{template "itinerary_tv_item" .}}{{end}}</ul>{{end}}
       </div>
       {{end}}

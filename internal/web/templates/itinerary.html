@@ -64,9 +64,10 @@
         {{if .Resort}}<span class="it-resort">{{.Resort}}</span>{{end}}
       </header>
       {{range $i, $seg := .Segments}}
-      {{if $i}}<span class="it-hop-sep" aria-hidden="true">↓</span>{{end}}
+      {{if $i}}<div class="it-hop-sep"><span aria-hidden="true">↓</span>{{if $seg.HopLabel}}<span class="it-day-label">{{$seg.HopLabel}}</span>{{end}}</div>{{end}}
       <div class="it-segment">
         {{template "itinerary_park" (dict "TripID" $.TripID "Park" $seg.Park)}}
+        {{if $seg.Label}}<span class="it-day-label">{{$seg.Label}}</span>{{end}}
         {{if $seg.Items}}<ul class="it-items">{{range $seg.Items}}{{template "itinerary_item" (dict "TripID" $.TripID "Item" .)}}{{end}}</ul>{{end}}
       </div>
       {{end}}

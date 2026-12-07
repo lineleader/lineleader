@@ -1344,7 +1344,8 @@ button:focus-visible {
 /* A park block heads its segment; the items that happen there sit right
    under it. The day's own gap separates segments and the hop arrow. */
 .it-segment { display: flex; flex-direction: column; gap: var(--sp-1); }
-.it-hop-sep { align-self: center; line-height: 1; color: var(--text-mute); font-weight: var(--fw-black); }
+.it-hop-sep { align-self: center; display: flex; align-items: center; gap: var(--sp-2); line-height: 1; color: var(--text-mute); font-weight: var(--fw-black); }
+.it-day-label { color: var(--text-mute); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tracking-wide); font-weight: var(--fw-bold); }
 .it-park {
   display: flex;
   flex-direction: column;
@@ -1543,7 +1544,8 @@ button:focus-visible {
 .tv-today .tv-wd, .tv-today .tv-resort { color: var(--on-accent); }
 
 .tv-segment { flex: 0 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: calc(var(--u) * 0.3); }
-.tv-hop-sep { flex: none; align-self: center; line-height: 1; font-size: calc(var(--u) * 1.6); font-weight: var(--fw-black); color: var(--text-mute); }
+.tv-day-label { flex: none; color: var(--text-mute); font-size: calc(var(--u) * 0.75); text-transform: uppercase; letter-spacing: var(--tracking-wide); font-weight: var(--fw-bold); }
+.tv-hop-sep { flex: none; align-self: center; display: flex; align-items: center; gap: calc(var(--u) * 0.5); line-height: 1; font-size: calc(var(--u) * 1.6); font-weight: var(--fw-black); color: var(--text-mute); }
 .tv-park {
   flex: none;
   min-width: 0;

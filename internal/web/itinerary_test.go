@@ -619,9 +619,35 @@ func TestItineraryGrid_ItemsSitUnderTheirParkBlock(t *testing.T) {
 	defer ts.Close()
 	id := twoParkDay(t, ts.URL)
 	_, body := getBody(t, itinURL(ts.URL, id, "/days"))
-	mustAppearInOrder(t, body, "Animal Kingdom", "Tiffins", "↓", "Resort day", "Pack sunscreen")
-	mustNotContain(t, body, "Park hop", "it-headline-note")
+	mustAppearInOrder(t, body, "Animal Kingdom", "Tiffins", "↓", "Park hop", "Resort day", "Pack sunscreen")
+	mustNotContain(t, body, "Full park day", "Partial day")
+	if n := strings.Count(body, "Park hop"); n != 1 {
+		t.Errorf("Park hop appears %d times, want 1", n)
+	}
 	mustContain(t, body, `hx-disinherit="hx-sync"`)
+}
+
+func TestItineraryGrid_DayLabels(t *testing.T) {
+	ts, _ := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL)
+	addItem(t, ts.URL, id, url.Values{"kind": {"park"}, "day": {"2026-01-06"}, "park": {"AK"}})
+	addItem(t, ts.URL, id, url.Values{"kind": {"note"}, "day": {"2026-01-06"}, "title": {"Pack sunscreen"}})
+	_, body := getBody(t, itinURL(ts.URL, id, "/days"))
+	mustAppearInOrder(t, body, "Animal Kingdom", "Full park day", "Pack sunscreen")
+	mustNotContain(t, body, "Park hop", "Partial day")
+
+	id = itinTrip(t, ts.URL)
+	addItem(t, ts.URL, id, url.Values{"kind": {"park"}, "day": {"2026-01-06"}, "park": {"AK"}, "start": {"09:00"}})
+	addItem(t, ts.URL, id, url.Values{"kind": {"note"}, "day": {"2026-01-06"}, "title": {"Pack sunscreen"}})
+	_, body = getBody(t, itinURL(ts.URL, id, "/days"))
+	mustAppearInOrder(t, body, "Animal Kingdom", "Partial day", "Pack sunscreen")
+	mustNotContain(t, body, "Park hop", "Full park day")
+
+	id = itinTrip(t, ts.URL)
+	addItem(t, ts.URL, id, url.Values{"kind": {"note"}, "day": {"2026-01-06"}, "title": {"Pack sunscreen"}})
+	_, body = getBody(t, itinURL(ts.URL, id, "/days"))
+	mustNotContain(t, body, "Park hop", "Full park day", "Partial day")
 }
 
 func TestItineraryGrid_SingleParkListsAllItemsAfterIt(t *testing.T) {
