@@ -50,6 +50,7 @@
 <div id="itinerary-days" class="it-days-wrap"
      hx-get="/trips/{{.TripID}}/itinerary/days"
      hx-trigger="itinerary-changed from:body" hx-sync="this:drop"
+     hx-disinherit="hx-sync"
      hx-swap="outerHTML">
   <div class="it-meta">
     {{if .LLOpens}}<p class="it-ll-opens">Lightning Lane selections open <strong>{{.LLOpens}}</strong></p>{{end}}
@@ -237,7 +238,12 @@
       return !!c && /\/days$/.test(String(c.path || '').split('?')[0]);
     }
     document.addEventListener('htmx:beforeRequest', function (e) { if (isDays(e)) busy = true; });
-    document.addEventListener('itinerary-changed', function () { if (busy) dirty = true; });
+    // Capture phase on purpose: htmx's own listener on <body> runs first
+    // during bubbling and synchronously starts the request (busy = true), so a
+    // bubble-phase listener on document would mark the very request this event
+    // started as dirty and refresh forever. Capture runs before it, so busy
+    // only reflects an earlier, still in-flight request.
+    document.addEventListener('itinerary-changed', function () { if (busy) dirty = true; }, true);
     document.addEventListener('htmx:afterRequest', function (e) {
       if (!isDays(e)) return;
       busy = false;
