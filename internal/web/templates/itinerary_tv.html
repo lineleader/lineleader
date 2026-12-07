@@ -76,6 +76,7 @@
      style="--tv-days: {{.TVDays}}; --tv-rows: {{.TVRows}}; --tv-cols: {{.TVCols}}"
      hx-get="/trips/{{.TripID}}/tv/days"
      hx-trigger="itinerary-changed from:body" hx-sync="this:drop"
+     hx-disinherit="hx-sync"
      hx-swap="outerHTML">
   <header class="tv-header">
     <h1>{{.Name}}</h1>
