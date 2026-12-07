@@ -274,3 +274,135 @@ func TestLightningLaneOpens(t *testing.T) {
 		t.Errorf("got %v %v", got, ok)
 	}
 }
+
+// ---------- Segments ----------
+
+func segTitles(items []Item) []string {
+	var out []string
+	for _, it := range items {
+		out = append(out, it.Title)
+	}
+	return out
+}
+
+func parkItem(t *testing.T, code, start, end string) Item {
+	it := Item{Kind: KindPark, Park: code, Title: code}
+	if start != "" {
+		it.Start = tod(t, start)
+	}
+	if end != "" {
+		it.End = tod(t, end)
+	}
+	return it
+}
+
+func eqStrs(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestSegments_SinglePark(t *testing.T) {
+	items := []Item{
+		parkItem(t, "AK", "", ""),
+		{Kind: KindNote, Title: "n1"},
+		{Kind: KindDining, Title: "d1", MealSlot: MealDinner},
+	}
+	segs, left := Segments(items)
+	if len(segs) != 1 || len(left) != 0 {
+		t.Fatalf("segs=%d left=%d", len(segs), len(left))
+	}
+	if segs[0].Park.Park != "AK" || !eqStrs(segTitles(segs[0].Items), []string{"n1", "d1"}) {
+		t.Errorf("got %v", segTitles(segs[0].Items))
+	}
+}
+
+func twoParks(t *testing.T) []Item {
+	return []Item{parkItem(t, "AK", "07:30", "12:00"), parkItem(t, "RESORT", "13:30", "20:00")}
+}
+
+func TestSegments_ParkMatchedDining(t *testing.T) {
+	items := append(twoParks(t), Item{Kind: KindDining, Title: "lunch", MealSlot: MealLunch, Park: "AK"},
+		Item{Kind: KindDining, Title: "late", Park: "AK", Start: tod(t, "19:00")})
+	segs, left := Segments(items)
+	if len(left) != 0 || !eqStrs(segTitles(segs[0].Items), []string{"lunch", "late"}) || len(segs[1].Items) != 0 {
+		t.Errorf("seg0=%v seg1=%v left=%v", segTitles(segs[0].Items), segTitles(segs[1].Items), segTitles(left))
+	}
+}
+
+func TestSegments_TimeInGapGoesToEarlierSegment(t *testing.T) {
+	items := append(twoParks(t), Item{Kind: KindTransport, Title: "bus", Start: tod(t, "12:30")})
+	segs, _ := Segments(items)
+	if !eqStrs(segTitles(segs[0].Items), []string{"bus"}) || len(segs[1].Items) != 0 {
+		t.Errorf("seg0=%v seg1=%v", segTitles(segs[0].Items), segTitles(segs[1].Items))
+	}
+}
+
+func TestSegments_TimeBeforeFirstGoesToFirst(t *testing.T) {
+	items := append(twoParks(t), Item{Kind: KindTransport, Title: "early", Start: tod(t, "06:00")})
+	segs, _ := Segments(items)
+	if !eqStrs(segTitles(segs[0].Items), []string{"early"}) {
+		t.Errorf("seg0=%v", segTitles(segs[0].Items))
+	}
+}
+
+func TestSegments_UntimedDinnerHintGoesToSecond(t *testing.T) {
+	items := append(twoParks(t),
+		Item{Kind: KindMeal, Title: "dinner", MealSlot: MealDinner},
+		Item{Kind: KindMeal, Title: "snack", MealSlot: MealSnack})
+	segs, left := Segments(items)
+	if !eqStrs(segTitles(segs[1].Items), []string{"dinner"}) {
+		t.Errorf("seg1=%v", segTitles(segs[1].Items))
+	}
+	// A snack has no hint, so with two segments it is left over.
+	if !eqStrs(segTitles(left), []string{"snack"}) {
+		t.Errorf("left=%v", segTitles(left))
+	}
+}
+
+func TestSegments_UntimedNoteIsLeftoverWithTwoSegments(t *testing.T) {
+	items := append(twoParks(t), Item{Kind: KindNote, Title: "remember sunscreen"})
+	segs, left := Segments(items)
+	if len(segs[0].Items)+len(segs[1].Items) != 0 || !eqStrs(segTitles(left), []string{"remember sunscreen"}) {
+		t.Errorf("left=%v", segTitles(left))
+	}
+}
+
+func TestSegments_SameParkTwice(t *testing.T) {
+	items := []Item{parkItem(t, "MK", "08:00", "12:00"), parkItem(t, "MK", "17:00", "22:00"),
+		{Kind: KindDining, Title: "timed", Park: "MK", Start: tod(t, "18:00")},
+		{Kind: KindDining, Title: "early", Park: "MK", Start: tod(t, "09:00")},
+		{Kind: KindDining, Title: "untimed", Park: "MK"},
+	}
+	segs, left := Segments(items)
+	if len(left) != 0 {
+		t.Fatalf("left=%v", segTitles(left))
+	}
+	if !eqStrs(segTitles(segs[0].Items), []string{"early", "untimed"}) || !eqStrs(segTitles(segs[1].Items), []string{"timed"}) {
+		t.Errorf("seg0=%v seg1=%v", segTitles(segs[0].Items), segTitles(segs[1].Items))
+	}
+}
+
+func TestSegments_UntimedParkInheritsPreviousEnd(t *testing.T) {
+	// The second park has no start, so it starts when the first ends (12:00).
+	items := []Item{parkItem(t, "AK", "07:00", "12:00"), parkItem(t, "EP", "", ""),
+		{Kind: KindTransport, Title: "t", Start: tod(t, "12:30")}}
+	segs, _ := Segments(items)
+	if !eqStrs(segTitles(segs[1].Items), []string{"t"}) {
+		t.Errorf("seg1=%v", segTitles(segs[1].Items))
+	}
+}
+
+func TestSegments_NoParks(t *testing.T) {
+	items := []Item{{Kind: KindNote, Title: "a"}, {Kind: KindNote, Title: "b"}}
+	segs, left := Segments(items)
+	if len(segs) != 0 || !eqStrs(segTitles(left), []string{"a", "b"}) {
+		t.Errorf("segs=%d left=%v", len(segs), segTitles(left))
+	}
+}

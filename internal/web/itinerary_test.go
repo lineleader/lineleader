@@ -589,3 +589,76 @@ func TestTV_ItemsShowDetailLine(t *testing.T) {
 	_, body := getBody(t, tvURL(ts.URL, id, "/days"))
 	mustContain(t, body, `class="tv-detail"`, "Party of 4 · Conf. ABC123")
 }
+
+// twoParkDay seeds Jan 6 with AK 7:30-12:00 and a resort day 13:30-20:00, an
+// untimed lunch at Tiffins (Park AK), and a note with no time or park.
+func twoParkDay(t *testing.T, base string) int64 {
+	t.Helper()
+	id := itinTrip(t, base)
+	addItem(t, base, id, url.Values{"kind": {"park"}, "day": {"2026-01-06"}, "park": {"AK"}, "start": {"07:30"}, "end": {"12:00"}})
+	addItem(t, base, id, url.Values{"kind": {"park"}, "day": {"2026-01-06"}, "park": {"RESORT"}, "start": {"13:30"}, "end": {"20:00"}})
+	addItem(t, base, id, url.Values{"kind": {"dining"}, "day": {"2026-01-06"}, "title": {"Tiffins"}, "meal_slot": {"lunch"}, "park": {"AK"}})
+	addItem(t, base, id, url.Values{"kind": {"note"}, "day": {"2026-01-06"}, "title": {"Pack sunscreen"}})
+	return id
+}
+
+func mustAppearInOrder(t *testing.T, body string, subs ...string) {
+	t.Helper()
+	pos := 0
+	for _, s := range subs {
+		i := strings.Index(body[pos:], s)
+		if i < 0 {
+			t.Fatalf("%q not found (in order) after offset %d", s, pos)
+		}
+		pos += i + len(s)
+	}
+}
+
+func TestItineraryGrid_ItemsSitUnderTheirParkBlock(t *testing.T) {
+	ts, _ := newLedgerTestServer(t)
+	defer ts.Close()
+	id := twoParkDay(t, ts.URL)
+	_, body := getBody(t, itinURL(ts.URL, id, "/days"))
+	mustAppearInOrder(t, body, "Animal Kingdom", "Tiffins", "↓", "Park hop", "Resort day", "Pack sunscreen")
+	mustNotContain(t, body, "Full park day", "Partial day")
+	if n := strings.Count(body, "Park hop"); n != 1 {
+		t.Errorf("Park hop appears %d times, want 1", n)
+	}
+	mustContain(t, body, `hx-disinherit="hx-sync"`)
+}
+
+func TestItineraryGrid_DayLabels(t *testing.T) {
+	ts, _ := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL)
+	addItem(t, ts.URL, id, url.Values{"kind": {"park"}, "day": {"2026-01-06"}, "park": {"AK"}})
+	addItem(t, ts.URL, id, url.Values{"kind": {"note"}, "day": {"2026-01-06"}, "title": {"Pack sunscreen"}})
+	_, body := getBody(t, itinURL(ts.URL, id, "/days"))
+	mustAppearInOrder(t, body, "Animal Kingdom", "Full park day", "Pack sunscreen")
+	mustNotContain(t, body, "Park hop", "Partial day")
+
+	id = itinTrip(t, ts.URL)
+	addItem(t, ts.URL, id, url.Values{"kind": {"park"}, "day": {"2026-01-06"}, "park": {"AK"}, "start": {"09:00"}})
+	addItem(t, ts.URL, id, url.Values{"kind": {"note"}, "day": {"2026-01-06"}, "title": {"Pack sunscreen"}})
+	_, body = getBody(t, itinURL(ts.URL, id, "/days"))
+	mustAppearInOrder(t, body, "Animal Kingdom", "Partial day", "Pack sunscreen")
+	mustNotContain(t, body, "Park hop", "Full park day")
+
+	id = itinTrip(t, ts.URL)
+	addItem(t, ts.URL, id, url.Values{"kind": {"note"}, "day": {"2026-01-06"}, "title": {"Pack sunscreen"}})
+	_, body = getBody(t, itinURL(ts.URL, id, "/days"))
+	mustNotContain(t, body, "Park hop", "Full park day", "Partial day")
+}
+
+func TestItineraryGrid_SingleParkListsAllItemsAfterIt(t *testing.T) {
+	ts, _ := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL)
+	addItem(t, ts.URL, id, url.Values{"kind": {"note"}, "day": {"2026-01-06"}, "title": {"Pack sunscreen"}})
+	addItem(t, ts.URL, id, url.Values{"kind": {"park"}, "day": {"2026-01-06"}, "park": {"AK"}})
+	_, body := getBody(t, itinURL(ts.URL, id, "/days"))
+	mustAppearInOrder(t, body, "Animal Kingdom", "Pack sunscreen")
+	if strings.Contains(body, "↓") {
+		t.Error("single park day should have no hop arrow")
+	}
+}

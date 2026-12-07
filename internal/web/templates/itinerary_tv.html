@@ -91,16 +91,24 @@
         <h2><span class="tv-wd">{{.Weekday}}</span> {{.DateLbl}}</h2>
         {{if .Resort}}<span class="tv-resort">{{.Resort}}</span>{{end}}
       </header>
-      {{if .Parks}}
-      <div class="tv-headline">
-        <div class="tv-headline-parks">
-          {{range $i, $p := .Parks}}{{if $i}}<span class="tv-hop-sep" aria-hidden="true">↓</span>{{end}}<div class="tv-park it-kind-park" data-item-id="{{$p.ID}}" data-rev="{{$p.Rev}}"><span class="tv-park-name">{{$p.Summary}}</span>{{if $p.Time}}<span class="tv-time">{{$p.Time}}</span>{{end}}</div>{{end}}
-        </div>
-        <span class="tv-headline-note">{{.Headline}}</span>
+      {{range $i, $seg := .Segments}}
+      {{if $i}}<div class="tv-hop-sep"><span aria-hidden="true">↓</span>{{if $seg.HopLabel}}<span class="tv-day-label">{{$seg.HopLabel}}</span>{{end}}</div>{{end}}
+      <div class="tv-segment">
+        {{with $seg.Park}}<div class="tv-park it-kind-park" data-item-id="{{.ID}}" data-rev="{{.Rev}}"><span class="tv-park-name">{{.Summary}}</span>{{if .Time}}<span class="tv-time">{{.Time}}</span>{{end}}</div>{{end}}
+        {{if $seg.Label}}<span class="tv-day-label">{{$seg.Label}}</span>{{end}}
+        {{if $seg.Items}}<ul class="tv-items">{{range $seg.Items}}{{template "itinerary_tv_item" .}}{{end}}</ul>{{end}}
       </div>
       {{end}}
-      <ul class="tv-items">
-        {{range .Items}}
+      {{if .Leftover}}<ul class="tv-items">{{range .Leftover}}{{template "itinerary_tv_item" .}}{{end}}</ul>{{end}}
+      {{if not (or .Segments .Leftover)}}<p class="tv-empty">Nothing planned</p>{{end}}
+    </section>
+    {{end}}
+  </div>
+</div>
+{{end}}
+
+{{/* itinerary_tv_item is one non-park item card (an itineraryItemView). */}}
+{{define "itinerary_tv_item"}}
         <li class="tv-item it-kind-{{.Kind}}" data-item-id="{{.ID}}" data-rev="{{.Rev}}">
           <div class="tv-item-top">
             <span class="tv-badge">{{.Badge}}</span>
@@ -110,11 +118,4 @@
           <span class="tv-summary">{{.Short}}</span>
           {{if .Detail}}<span class="tv-detail">{{.Detail}}</span>{{end}}
         </li>
-        {{end}}
-      </ul>
-      {{if not (or .Items .Parks)}}<p class="tv-empty">Nothing planned</p>{{end}}
-    </section>
-    {{end}}
-  </div>
-</div>
 {{end}}
