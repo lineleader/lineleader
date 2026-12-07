@@ -63,17 +63,30 @@
         <h2>{{.Heading}}</h2>
         {{if .Resort}}<span class="it-resort">{{.Resort}}</span>{{end}}
       </header>
-      {{if .Parks}}
-      <div class="it-headline">
-        <div class="it-headline-parks">
-          {{range $i, $p := .Parks}}{{if $i}}<span class="it-hop-sep" aria-hidden="true">↓</span>{{end}}<button type="button" class="it-park it-kind-park" data-item-id="{{$p.ID}}" hx-get="/trips/{{$.TripID}}/itinerary/items/{{$p.ID}}/edit" hx-target="#panel" hx-swap="outerHTML"><span class="it-park-name">{{$p.Summary}}</span>{{if $p.Time}}<span class="it-time">{{$p.Time}}</span>{{end}}{{if $p.Detail}}<span class="it-detail">{{$p.Detail}}</span>{{end}}</button>{{end}}
-        </div>
-        <span class="it-headline-note">{{.Headline}}</span>
+      {{range $i, $seg := .Segments}}
+      {{if $i}}<span class="it-hop-sep" aria-hidden="true">↓</span>{{end}}
+      <div class="it-segment">
+        {{template "itinerary_park" (dict "TripID" $.TripID "Park" $seg.Park)}}
+        {{if $seg.Items}}<ul class="it-items">{{range $seg.Items}}{{template "itinerary_item" (dict "TripID" $.TripID "Item" .)}}{{end}}</ul>{{end}}
       </div>
       {{end}}
-      {{if .Items}}
-      <ul class="it-items">
-        {{range .Items}}
+      {{if .Leftover}}<ul class="it-items">{{range .Leftover}}{{template "itinerary_item" (dict "TripID" $.TripID "Item" .)}}{{end}}</ul>{{end}}
+      {{if not (or .Segments .Leftover)}}<p class="it-empty">Nothing planned</p>{{end}}
+      <div class="it-add" role="group" aria-label="Add to {{.Heading}}">
+        {{range $.AddKinds}}<button type="button" class="it-add-btn" hx-get="/trips/{{$.TripID}}/itinerary/items/new?day={{$day.ISO}}&amp;kind={{.Value}}" hx-target="#panel" hx-swap="outerHTML">{{.Label}}</button>{{end}}
+      </div>
+    </section>
+    {{end}}
+  </div>
+</div>
+{{end}}
+
+{{/* itinerary_park is a park block: the header of its segment. Takes TripID
+     and Park (an itineraryItemView). */}}
+{{define "itinerary_park"}}{{with .Park}}<button type="button" class="it-park it-kind-park" data-item-id="{{.ID}}" hx-get="/trips/{{$.TripID}}/itinerary/items/{{.ID}}/edit" hx-target="#panel" hx-swap="outerHTML"><span class="it-park-name">{{.Summary}}</span>{{if .Time}}<span class="it-time">{{.Time}}</span>{{end}}{{if .Detail}}<span class="it-detail">{{.Detail}}</span>{{end}}</button>{{end}}{{end}}
+
+{{/* itinerary_item is one non-park item row. Takes TripID and Item. */}}
+{{define "itinerary_item"}}{{with .Item}}
         <li class="it-item it-kind-{{.Kind}}" data-item-id="{{.ID}}">
           <button type="button" class="it-open" hx-get="/trips/{{$.TripID}}/itinerary/items/{{.ID}}/edit" hx-target="#panel" hx-swap="outerHTML">
             <span class="it-badge it-kind-{{.Kind}}">{{.Badge}}</span>
@@ -90,18 +103,7 @@
                   hx-swap="none">{{if .Booked}}Booked{{else}}Not booked{{end}}</button>
           {{end}}
         </li>
-        {{end}}
-      </ul>
-      {{end}}
-      {{if not (or .Items .Parks)}}<p class="it-empty">Nothing planned</p>{{end}}
-      <div class="it-add" role="group" aria-label="Add to {{.Heading}}">
-        {{range $.AddKinds}}<button type="button" class="it-add-btn" hx-get="/trips/{{$.TripID}}/itinerary/items/new?day={{$day.ISO}}&amp;kind={{.Value}}" hx-target="#panel" hx-swap="outerHTML">{{.Label}}</button>{{end}}
-      </div>
-    </section>
-    {{end}}
-  </div>
-</div>
-{{end}}
+{{end}}{{end}}
 
 {{/* itinerary_form is the add/edit form, rendered into #panel. Kind is
      switchable only when adding (the select re-requests the form, keeping

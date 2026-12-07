@@ -49,13 +49,20 @@ type itineraryItemView struct {
 	Rev int64
 }
 
+type itinerarySegmentView struct {
+	Park  itineraryItemView
+	Items []itineraryItemView
+}
+
 type itineraryDayView struct {
 	ISO      string
 	Heading  string
 	Resort   string
-	Parks    []itineraryItemView
-	Items    []itineraryItemView
-	Headline string // "Full park day" / "Park hop" / "Partial day" / ""
+	// Segments are the day's park blocks, each with the items that happen
+	// during it; Leftover holds the items that fit no segment (the whole
+	// day when it has no park), rendered after the last segment.
+	Segments []itinerarySegmentView
+	Leftover []itineraryItemView
 	IsToday  bool
 	Weekday  string // "Tue"
 	DateLbl  string // "Jan 6"
@@ -184,20 +191,16 @@ func (h *handlers) buildItineraryView(ctx context.Context, t ledger.Trip) (itine
 			Weekday: d.Date.Format("Mon"), DateLbl: d.Date.Format("Jan 2"),
 		}
 		dv.IsToday = dv.ISO == today
-		for _, it := range d.Items {
-			if it.Kind == itinerary.KindPark {
-				dv.Parks = append(dv.Parks, itemView(it))
-			} else {
-				dv.Items = append(dv.Items, itemView(it))
+		segs, left := itinerary.Segments(d.Items)
+		for _, sg := range segs {
+			sv := itinerarySegmentView{Park: itemView(sg.Park)}
+			for _, it := range sg.Items {
+				sv.Items = append(sv.Items, itemView(it))
 			}
+			dv.Segments = append(dv.Segments, sv)
 		}
-		switch {
-		case len(dv.Parks) > 1:
-			dv.Headline = "Park hop"
-		case len(dv.Parks) == 1 && dv.Parks[0].Time != "":
-			dv.Headline = "Partial day"
-		case len(dv.Parks) == 1:
-			dv.Headline = "Full park day"
+		for _, it := range left {
+			dv.Leftover = append(dv.Leftover, itemView(it))
 		}
 		v.Days = append(v.Days, dv)
 	}

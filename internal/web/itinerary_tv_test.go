@@ -166,3 +166,15 @@ func TestTV_NotFoundAndAuth(t *testing.T) {
 		}
 	}
 }
+
+func TestTV_ItemsSitUnderTheirParkBlock(t *testing.T) {
+	ts, _ := newLedgerTestServer(t)
+	defer ts.Close()
+	id := twoParkDay(t, ts.URL)
+	_, body := getBody(t, tvURL(ts.URL, id, "/days"))
+	mustAppearInOrder(t, body, "Animal Kingdom", "Tiffins", "↓", "Resort day", "Pack sunscreen")
+	mustNotContain(t, body, "Park hop", "tv-headline-note")
+	if n := strings.Count(body, "data-rev="); n != 4 {
+		t.Errorf("%d data-rev attributes, want 4", n)
+	}
+}

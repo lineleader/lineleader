@@ -1341,17 +1341,17 @@ button:focus-visible {
 .it-kind-transport { --it-accent: var(--purple-300); }
 .it-kind-note { --it-accent: var(--border); }
 
-.it-headline { display: flex; flex-direction: column; gap: var(--sp-1); }
-.it-headline-parks { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); }
+/* A park block heads its segment; the items that happen there sit right
+   under it. The day's own gap separates segments and the hop arrow. */
+.it-segment { display: flex; flex-direction: column; gap: var(--sp-1); }
 .it-hop-sep { align-self: center; line-height: 1; color: var(--text-mute); font-weight: var(--fw-black); }
-.it-headline-note { color: var(--text-mute); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tracking-wide); font-weight: var(--fw-bold); }
 .it-park {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
   min-height: 44px;
-  flex: 1 1 auto;
+  flex: none;
   background: var(--brand-tint);
   color: var(--brand-ink);
   border-color: transparent;
@@ -1542,11 +1542,10 @@ button:focus-visible {
 .tv-today .tv-day-header { background: var(--accent); color: var(--on-accent); margin: calc(var(--u) * -0.6) calc(var(--u) * -0.6) 0; padding: calc(var(--u) * 0.4) calc(var(--u) * 0.6); border-radius: calc(var(--u) * 0.6) calc(var(--u) * 0.6) 0 0; border-bottom: 0; }
 .tv-today .tv-wd, .tv-today .tv-resort { color: var(--on-accent); }
 
-.tv-headline { flex: none; display: flex; flex-direction: column; gap: calc(var(--u) * 0.2); }
-.tv-headline-parks { display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--u) * 0.3); }
-.tv-hop-sep { align-self: center; line-height: 1; font-size: calc(var(--u) * 1.6); font-weight: var(--fw-black); color: var(--text-mute); }
+.tv-segment { flex: 0 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: calc(var(--u) * 0.3); }
+.tv-hop-sep { flex: none; align-self: center; line-height: 1; font-size: calc(var(--u) * 1.6); font-weight: var(--fw-black); color: var(--text-mute); }
 .tv-park {
-  flex: 1 1 auto;
+  flex: none;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1557,7 +1556,6 @@ button:focus-visible {
 }
 .tv-park-name { font-size: calc(var(--u) * 1.7); font-weight: var(--fw-black); line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .tv-park .tv-time { color: var(--on-brand); font-size: calc(var(--u) * 1); }
-.tv-headline-note { color: var(--text-mute); font-size: calc(var(--u) * 0.75); text-transform: uppercase; letter-spacing: var(--tracking-wide); font-weight: var(--fw-bold); }
 
 .tv-items { list-style: none; margin: 0; padding: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: calc(var(--u) * 0.35); }
 .tv-item {
