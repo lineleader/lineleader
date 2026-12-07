@@ -609,3 +609,115 @@ func LightningLaneOpens(stays []StaySpan) (time.Time, bool) {
 	}
 	return first.AddDate(0, 0, -7), true
 }
+
+// Segment is one park block of a day and the items that happen during it.
+type Segment struct {
+	Park  Item
+	Items []Item
+}
+
+// timeHint is the time an untimed meal or dining item is assumed to happen,
+// used only to place it in a park segment. Snacks have no hint.
+func timeHint(it Item) (TimeOfDay, bool) {
+	if it.Kind != KindMeal && it.Kind != KindDining {
+		return 0, false
+	}
+	switch it.MealSlot {
+	case MealBreakfast:
+		return 8 * 60, true
+	case MealLunch:
+		return 12 * 60, true
+	case MealDinner:
+		return 18 * 60, true
+	}
+	return 0, false
+}
+
+func (it Item) effectiveTime() (TimeOfDay, bool) {
+	if it.Start != nil {
+		return *it.Start, true
+	}
+	return timeHint(it)
+}
+
+// Segments splits one day's already-sorted items into park segments. Each
+// park item heads a segment, in the order given. Every other item joins the
+// first rule that applies: the segment of the park it names (when exactly one
+// segment has that park); else the last segment starting at or before its
+// effective time (its Start, else a meal hint of 8:00/12:00/18:00), or the
+// first segment when it is earlier than all of them; else the only segment
+// when there is just one. Anything left over, and every item when the day has
+// no parks, is returned as leftover, in order. A park visited twice matches
+// several segments, so the time rule then chooses among just those, falling
+// back to the first when there is no time.
+func Segments(items []Item) (segments []Segment, leftover []Item) {
+	for _, it := range items {
+		if it.Kind == KindPark {
+			segments = append(segments, Segment{Park: it})
+		}
+	}
+	// Effective start of each segment: own start, else the previous end, else
+	// the previous effective start (0:00 for the first).
+	starts := make([]TimeOfDay, len(segments))
+	for i, s := range segments {
+		switch {
+		case s.Park.Start != nil:
+			starts[i] = *s.Park.Start
+		case i > 0 && segments[i-1].Park.End != nil:
+			starts[i] = *segments[i-1].Park.End
+		case i > 0:
+			starts[i] = starts[i-1]
+		}
+	}
+	// byTime picks, among candidate segment indexes (ascending), the last one
+	// starting at or before t, else the first candidate.
+	byTime := func(cands []int, t TimeOfDay) int {
+		pick := cands[0]
+		for _, i := range cands {
+			if starts[i] <= t {
+				pick = i
+			}
+		}
+		return pick
+	}
+	all := make([]int, len(segments))
+	for i := range all {
+		all[i] = i
+	}
+	for _, it := range items {
+		if it.Kind == KindPark {
+			continue
+		}
+		cands := all
+		matched := false
+		if it.Park != "" {
+			var m []int
+			for i, s := range segments {
+				if s.Park.Park == it.Park {
+					m = append(m, i)
+				}
+			}
+			if len(m) > 0 {
+				cands, matched = m, true
+			}
+		}
+		idx := -1
+		switch {
+		case matched && len(cands) == 1:
+			idx = cands[0]
+		case len(cands) == 0:
+		default:
+			if t, ok := it.effectiveTime(); ok {
+				idx = byTime(cands, t)
+			} else if matched || len(segments) == 1 {
+				idx = cands[0]
+			}
+		}
+		if idx < 0 {
+			leftover = append(leftover, it)
+			continue
+		}
+		segments[idx].Items = append(segments[idx].Items, it)
+	}
+	return segments, leftover
+}
