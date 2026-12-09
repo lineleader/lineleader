@@ -30,24 +30,46 @@ validation/normalization, and the comparison math — latest, previous,
 change since previous, first, min/max seen, per-person
 (total / party size), total duration and stops per direction.
 
-## Web
+## Web (built)
 
-- `GET /trips/{id}/flights` — page linked from the trip header next to
-  Itinerary.
-- Comparison table, sorted by latest price (toggle: departure time, total
-  travel time): airline + fare class, out/return times and stops, latest
-  total and per-person, Δ vs previous check (green down / red up), lowest
-  seen, last checked age, inline SVG sparkline of price history (server-
-  rendered, no JS lib).
-- **Quick add price**: each row has an inline price input + "Record" button
-  (htmx POST, swaps the row) — the main fast path when re-checking prices.
-- Option add/edit form (htmx panel): option fields + dynamic legs.
-- Option detail expands to full price history with delete.
-- **Mark purchased**: paid amount (prefilled with latest price) +
-  confirmation. Option creates itinerary `transport` items, mode `plane`
-  (new TransportMode, migration widens the CHECK), one per leg on its
-  depart day, start/end time, origin→destination, title "DL 1234",
-  booked=true, confirmation. Unpurchase removes those items (link table
-  `flight_leg_itinerary_item`, cascade).
-- Trip page shows the purchased flight cost (or cheapest latest price as
-  "est.") in its header area.
+Routes (all under `/trips/{id}/flights`, handlers in
+`internal/web/flight_handlers.go`, templates in `templates/flights.html`):
+
+| Route | Purpose |
+| --- | --- |
+| `GET  ` | page; `?sort=price` (default) `\|departure\|duration` |
+| `GET  /table` | just the table fragment (refreshed on `flights-changed`) |
+| `GET  /new`, `POST ` | add-option form (panel) / create |
+| `GET  /legs/new?dir=out\|return` | one blank leg row ("Add connection") |
+| `GET  /{oid}` | detail panel: legs, price history, record-with-date, purchase |
+| `GET  /{oid}/edit`, `POST /{oid}`, `DELETE /{oid}` | edit / update / delete |
+| `POST /{oid}/prices` | quick price record (swaps `#flights-table`; `from=panel` swaps the panel) |
+| `DELETE /{oid}/prices/{pid}` | delete a price |
+| `POST /{oid}/purchase`, `POST /{oid}/unpurchase` | mark / unmark bought |
+
+- Linked from the trip header ("Flights") and a trip-page summary line:
+  "Flights: Delta $512.25 paid" or "Flights: from $300.00 (latest)".
+- Comparison table: airline + fare class (+ label), outbound/return
+  summaries (date, times, route, stops, duration), latest total and
+  per-person, change since previous check (green ▼ / red ▲), lowest seen,
+  "checked X ago", server-rendered SVG sparkline (`newSparkline`, fixed
+  100x28 viewBox; one price draws a dot). Purchased row is highlighted and
+  the others dimmed.
+- Quick record: inline price field + Record per row (htmx POST, swaps the
+  whole table so sort order stays right). Detail panel adds an observed
+  date.
+- Option form: legs are parallel arrays (`leg_dir[]`, `leg_origin[]`, ...);
+  blank legs are skipped so a one-way just leaves Return empty. Party size
+  defaults to the newest existing option's. Initial price is create-only.
+  Errors re-render the form with typed values (status 200).
+- Mutations send `HX-Trigger: flights-changed` (table refresh). Anything
+  that adds, removes or rebuilds itinerary items (purchase with "Add to
+  itinerary", unpurchase, editing/deleting a purchased option) also
+  publishes to the itinerary hub, so open itinerary/TV pages refresh.
+- Itinerary: transport items accept booked + confirmation + a
+  "Flight / details" title; the grid shows the booked toggle on flights (or
+  already-booked transport) and the title in the detail line. Mode label
+  for `plane` is "Flight".
+
+Not built: sorting by clicking column headers (sort links above the
+table instead), per-leg time-zone-aware durations (see `internal/flight`).
