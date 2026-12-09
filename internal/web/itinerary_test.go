@@ -662,3 +662,37 @@ func TestItineraryGrid_SingleParkListsAllItemsAfterIt(t *testing.T) {
 		t.Error("single park day should have no hop arrow")
 	}
 }
+
+func TestItinerary_PlaneAndBookedTransport(t *testing.T) {
+	ts, store := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL)
+
+	// The transport form offers plane, booked, confirmation and a flight label.
+	_, form := getBody(t, itinURL(ts.URL, id, "/items/new?day=2026-01-05&kind=transport"))
+	mustContain(t, form, `value="plane"`, `name="booked"`, `name="confirmation"`, `name="title"`)
+
+	addItem(t, ts.URL, id, url.Values{
+		"kind": {"transport"}, "day": {"2026-01-05"}, "transport_mode": {"plane"}, "origin": {"MCI"},
+		"destination": {"MCO"}, "title": {"DL 1234"}, "start": {"08:00"}, "booked": {"on"}, "confirmation": {"ABC123"},
+	})
+	items, err := store.ListItineraryItems(context.Background(), id)
+	if err != nil || len(items) != 1 {
+		t.Fatalf("items %v %v", items, err)
+	}
+	if !items[0].Booked || items[0].Confirmation != "ABC123" || items[0].Title != "DL 1234" {
+		t.Errorf("%+v", items[0])
+	}
+	_, days := getBody(t, itinURL(ts.URL, id, "/days"))
+	mustContain(t, days, "Flight", "MCI → MCO", "DL 1234", "Conf. ABC123", "Booked")
+
+	// Booked can be toggled from the grid for transport too.
+	resp, _ := postBody(t, itinURL(ts.URL, id, fmt.Sprintf("/items/%d/booked", items[0].ID)), url.Values{"booked": {"false"}})
+	if resp.StatusCode != 200 {
+		t.Fatalf("toggle transport booked: %d", resp.StatusCode)
+	}
+	items, _ = store.ListItineraryItems(context.Background(), id)
+	if items[0].Booked {
+		t.Error("still booked")
+	}
+}

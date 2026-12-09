@@ -190,6 +190,7 @@
     <label>From <input type="text" name="origin" value="{{.Origin}}" list="it-places" autocomplete="off" required></label>
     <label>To <input type="text" name="destination" value="{{.Dest}}" list="it-places" autocomplete="off" required></label>
     <datalist id="it-places">{{range .Places}}<option value="{{.}}">{{end}}</datalist>
+    <label>Flight / details (optional) <input type="text" name="title" value="{{.Title}}" autocomplete="off"></label>
     {{end}}
 
     {{if eq .Kind "note"}}
@@ -201,7 +202,7 @@
       <label>{{if eq .Kind "lightning_lane"}}Return until{{else}}End{{end}} <input type="time" name="end" value="{{.End}}"></label>
     </div>
 
-    {{if or (eq .Kind "dining") (eq .Kind "lightning_lane")}}
+    {{if or (eq .Kind "dining") (eq .Kind "lightning_lane") (eq .Kind "transport")}}
     <label class="it-check"><input type="checkbox" name="booked" value="true"{{if .Booked}} checked{{end}}> Booked</label>
     <label>Confirmation # <input type="text" name="confirmation" value="{{.Conf}}" autocomplete="off"></label>
     {{end}}

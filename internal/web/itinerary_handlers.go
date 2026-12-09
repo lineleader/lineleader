@@ -120,7 +120,7 @@ func itemView(it itinerary.Item) itineraryItemView {
 	v := itineraryItemView{
 		ID: it.ID, Kind: string(it.Kind), Badge: addKindLabel(it.Kind),
 		Time: timeRange(it), Summary: it.Summary(), Short: shortSummary(it), Notes: it.Notes,
-		Bookable: it.Kind == itinerary.KindDining || it.Kind == itinerary.KindLightningLane,
+		Bookable: canBook(it.Kind) && (it.Kind != itinerary.KindTransport || it.TransportMode == itinerary.ModePlane || it.Booked),
 		Booked:   it.Booked,
 		Rev:      it.UpdatedAt.UnixNano(),
 	}
@@ -137,7 +137,7 @@ func itemView(it itinerary.Item) itineraryItemView {
 	if it.Confirmation != "" {
 		detail = append(detail, "Conf. "+it.Confirmation)
 	}
-	if it.Kind == itinerary.KindPark && it.Title != "" {
+	if (it.Kind == itinerary.KindPark || it.Kind == itinerary.KindTransport) && it.Title != "" {
 		detail = append(detail, it.Title)
 	}
 	v.Detail = strings.Join(detail, " · ")
@@ -151,6 +151,13 @@ func shortSummary(it itinerary.Item) string {
 		return it.Title
 	}
 	return it.Summary()
+}
+
+// canBook reports whether items of kind k can carry a booked state. The grid
+// only offers the toggle on transport that is a flight (or already booked):
+// a free monorail ride has nothing to book.
+func canBook(k itinerary.Kind) bool {
+	return k == itinerary.KindDining || k == itinerary.KindLightningLane || k == itinerary.KindTransport
 }
 
 func addKindLabel(k itinerary.Kind) string {
@@ -594,7 +601,7 @@ func (h *handlers) itineraryDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // itineraryToggleBooked handles POST /trips/{id}/itinerary/items/{iid}/booked
-// (form field booked=true|false). Only dining and Lightning Lane items have a
+// (form field booked=true|false). Only dining, Lightning Lane and transport items have a
 // booked state. The grid button swaps nothing; it relies on HX-Trigger.
 func (h *handlers) itineraryToggleBooked(w http.ResponseWriter, r *http.Request) {
 	t, ok := h.itineraryTrip(w, r)
@@ -605,8 +612,8 @@ func (h *handlers) itineraryToggleBooked(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	if it.Kind != itinerary.KindDining && it.Kind != itinerary.KindLightningLane {
-		http.Error(w, "only dining and Lightning Lane items can be booked", http.StatusBadRequest)
+	if !canBook(it.Kind) {
+		http.Error(w, "only dining, Lightning Lane and transport items can be booked", http.StatusBadRequest)
 		return
 	}
 	booked, err := strconv.ParseBool(r.FormValue("booked"))
