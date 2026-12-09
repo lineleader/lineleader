@@ -12,3 +12,6 @@ bin/*
 
 # Amp orb portal metadata is local to each sandbox.
 .amp/portals/*
+
+# bd cooperative lock files (never deleted by bd)
+*.gate.lock*
