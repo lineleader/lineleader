@@ -251,7 +251,7 @@ SELECT l.id, l.option_id, l.direction, l.seq, l.flight_number, l.origin, l.desti
 FROM flight_leg l
 JOIN flight_option o ON o.id = l.option_id
 WHERE o.trip_id = $1
-ORDER BY l.option_id, l.direction DESC, l.seq
+ORDER BY l.option_id, l.direction, l.seq
 `
 
 func (q *Queries) ListFlightLegsByTrip(ctx context.Context, tripID int64) ([]FlightLeg, error) {

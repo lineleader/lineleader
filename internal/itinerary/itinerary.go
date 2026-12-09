@@ -331,7 +331,7 @@ func appliesTo(k Kind) applies {
 	case KindLightningLane:
 		return applies{park: true, llPass: true, booked: true, confirmation: true}
 	case KindTransport:
-		return applies{transport: true}
+		return applies{transport: true, booked: true, confirmation: true}
 	}
 	return applies{}
 }
