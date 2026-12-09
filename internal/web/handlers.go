@@ -213,6 +213,11 @@ func (h *handlers) buildTripPageView(ctx context.Context, t ledger.Trip, errMsg 
 
 	view := buildTripView(t, stays, budget, results, month, basis, showCosts, funding)
 	view.Err = errMsg
+	flights, err := h.store.ListFlightOptions(ctx, t.ID)
+	if err != nil {
+		return tripView{}, fmt.Errorf("listing flights for trip %d: %w", t.ID, err)
+	}
+	view.FlightsSummary = flightsSummary(flights)
 	return view, nil
 }
 

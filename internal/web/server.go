@@ -111,6 +111,20 @@ func NewServer(opts Options) http.Handler {
 	mux.HandleFunc("DELETE /trips/{id}/itinerary/items/{iid}", h.itineraryDelete)
 	mux.HandleFunc("POST /trips/{id}/itinerary/items/{iid}/booked", h.itineraryToggleBooked)
 
+	mux.HandleFunc("GET /trips/{id}/flights", h.flightsPage)
+	mux.HandleFunc("GET /trips/{id}/flights/table", h.flightsTable)
+	mux.HandleFunc("GET /trips/{id}/flights/new", h.flightNewForm)
+	mux.HandleFunc("GET /trips/{id}/flights/legs/new", h.flightLegRow)
+	mux.HandleFunc("POST /trips/{id}/flights", h.flightCreate)
+	mux.HandleFunc("GET /trips/{id}/flights/{oid}", h.flightDetail)
+	mux.HandleFunc("GET /trips/{id}/flights/{oid}/edit", h.flightEditForm)
+	mux.HandleFunc("POST /trips/{id}/flights/{oid}", h.flightUpdate)
+	mux.HandleFunc("DELETE /trips/{id}/flights/{oid}", h.flightDelete)
+	mux.HandleFunc("POST /trips/{id}/flights/{oid}/prices", h.flightRecordPrice)
+	mux.HandleFunc("DELETE /trips/{id}/flights/{oid}/prices/{pid}", h.flightDeletePrice)
+	mux.HandleFunc("POST /trips/{id}/flights/{oid}/purchase", h.flightPurchase)
+	mux.HandleFunc("POST /trips/{id}/flights/{oid}/unpurchase", h.flightUnpurchase)
+
 	lh := &ledgerHandlers{tmpl: tmpl, store: opts.Ledger, costs: costs}
 	mux.HandleFunc("GET /ledger", lh.page)
 	mux.HandleFunc("GET /ledger/history", lh.history)

@@ -150,6 +150,10 @@ type tripView struct {
 	Booked       bool
 	PartlyBooked bool
 
+	// FlightsSummary is the one-line flights status ("Flights: Delta $X
+	// paid" / "Flights: from $X (latest)"); empty hides the line.
+	FlightsSummary string
+
 	// HasBookedStays and HasUnbookedStays are exact synonyms for the
 	// anyBooked/anyUnbooked values stayBookingStatus computes from stays'
 	// Booked() — never re-derived from Booked/PartlyBooked/len(Stays). That

@@ -69,20 +69,22 @@ func (ff flightForm) option() (o flight.Option, price ledger.Cents, hasPrice boo
 	}
 	o.PartySize = n
 	if s := strings.TrimSpace(ff.Price); s != "" {
-		c, perr := ledger.ParseCents(strings.ReplaceAll(strings.TrimPrefix(s, "$"), ",", ""))
-		if perr != nil || c < 0 {
-			return o, 0, false, errors.New("The price must be a dollar amount like 412.50.")
+		c, perr := parseDollars(s)
+		if perr != nil {
+			return o, 0, false, perr
 		}
 		price, hasPrice = c, true
 	}
-	for i, l := range ff.Legs {
+	n = 0 // counts non-blank legs, matching how the store numbers them
+	for _, l := range ff.Legs {
 		if l.blank() {
 			continue
 		}
+		n++
 		dep, derr := time.Parse(legTimeLayout, strings.TrimSpace(l.Depart))
 		arr, aerr := time.Parse(legTimeLayout, strings.TrimSpace(l.Arrive))
 		if derr != nil || aerr != nil {
-			return o, 0, false, fmt.Errorf("Leg %d: enter departure and arrival date and time.", i+1)
+			return o, 0, false, fmt.Errorf("Leg %d: enter departure and arrival date and time.", n)
 		}
 		o.Legs = append(o.Legs, flight.Leg{
 			Direction: flight.Direction(l.Dir), FlightNumber: l.Flight, Origin: l.Origin,
@@ -90,6 +92,16 @@ func (ff flightForm) option() (o flight.Option, price ledger.Cents, hasPrice boo
 		})
 	}
 	return o, price, hasPrice, nil
+}
+
+// parseDollars parses a user-typed dollar amount ("412.50", "$1,234").
+func parseDollars(s string) (ledger.Cents, error) {
+	s = strings.ReplaceAll(strings.TrimPrefix(strings.TrimSpace(s), "$"), ",", "")
+	c, err := ledger.ParseCents(s)
+	if err != nil || c < 0 {
+		return 0, errors.New("The price must be a dollar amount like 412.50.")
+	}
+	return c, nil
 }
 
 // formFromOption seeds the form for editing.
