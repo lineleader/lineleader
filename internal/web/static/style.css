@@ -1643,7 +1643,7 @@ button:focus-visible {
 .fl-actions { display: flex; gap: var(--sp-3); margin-top: var(--sp-1); }
 .fl-link { background: none; border: 0; padding: 0; min-height: 0; color: var(--brand); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-semibold); cursor: pointer; }
 .fl-link:hover { text-decoration: underline; }
-.fl-dir { white-space: nowrap; }
+.fl-date, .fl-times { white-space: nowrap; }
 .fl-date { font-weight: var(--fw-semibold); }
 .fl-route, .fl-nums, .fl-pp, .fl-checked, .fl-hd { color: var(--text-dim); font-size: var(--fs-xs); }
 .fl-none { color: var(--text-mute); }
@@ -1654,8 +1654,8 @@ button:focus-visible {
 .fl-change.flat { color: var(--text-mute); font-weight: var(--fw-regular); }
 .fl-low { font-size: var(--fs-xs); color: var(--fl-good); font-weight: var(--fw-bold); }
 .fl-spark { display: block; color: var(--brand); }
-.fl-quick { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: nowrap; }
-.fl-quick input[type="text"] { width: 6.5rem; min-height: 36px; padding: 0.3rem 0.5rem; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.fl-quick { display: flex; flex-direction: column; gap: var(--sp-2); align-items: stretch; flex-wrap: nowrap; }
+.fl-quick input[type="text"] { width: 6rem; min-height: 36px; padding: 0.3rem 0.5rem; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .fl-quick button { min-height: 36px; padding: 0.3rem 0.8rem; }
 
 /* Form legs and detail panel. */
