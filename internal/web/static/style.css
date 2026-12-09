@@ -1604,3 +1604,73 @@ button:focus-visible {
   .it-header h1 { grid-row: 2; grid-column: 1 / -1; }
   .it-header .it-range { grid-row: 3; grid-column: 1 / -1; }
 }
+
+/* ============================== Flights ==============================
+   Comparison table (/trips/{id}/flights). Price moves use the same local
+   positive-green pair as the itinerary's Booked state; "up" reuses the
+   danger tokens. Forms reuse the itinerary panel styles (.it-form). */
+.flights-page, .trip-flights {
+  --fl-good: oklch(45% 0.13 155);
+  --fl-good-tint: oklch(94% 0.05 155);
+}
+@media (prefers-color-scheme: dark) {
+  .flights-page, .trip-flights {
+    --fl-good: oklch(80% 0.13 155);
+    --fl-good-tint: oklch(30% 0.06 155);
+  }
+}
+.trip-flights { margin: 0 0 var(--sp-3); font-weight: var(--fw-semibold); }
+.trip-flights a { color: var(--brand); text-decoration: none; }
+.trip-flights a:hover { text-decoration: underline; }
+
+.fl-add { min-height: 40px; padding: 0.4rem 1rem; background: var(--primary); color: var(--on-primary); border-color: transparent; font-weight: var(--fw-semibold); }
+.fl-empty { color: var(--text-dim); padding: var(--sp-8) 0; text-align: center; }
+.fl-sort { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
+.fl-sort a { padding: 0.2rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--brand); text-decoration: none; background: var(--surface); }
+.fl-sort a[aria-current] { background: var(--brand-tint); color: var(--brand-ink); font-weight: var(--fw-bold); }
+
+.fl-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.fl-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.fl-table th { text-align: left; padding: var(--sp-2) var(--sp-3); color: var(--text-dim); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tracking-wide); background: var(--surface-2); white-space: nowrap; }
+.fl-table td { padding: var(--sp-3); vertical-align: top; border-top: 1px solid var(--border); }
+.fl-num { text-align: right; white-space: nowrap; }
+.fl-row.fl-dimmed { opacity: 0.55; }
+.fl-row.fl-dimmed:hover { opacity: 0.9; }
+.fl-row.fl-purchased { background: var(--fl-good-tint); box-shadow: inset 4px 0 0 var(--fl-good); }
+.fl-badge { display: inline-block; margin-left: var(--sp-2); padding: 0.05rem 0.55rem; border-radius: var(--radius-pill); background: var(--fl-good); color: var(--surface); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
+.fl-fare { color: var(--text-dim); }
+.fl-label, .fl-notes { color: var(--text-dim); font-size: var(--fs-xs); }
+.fl-actions { display: flex; gap: var(--sp-3); margin-top: var(--sp-1); }
+.fl-link { background: none; border: 0; padding: 0; min-height: 0; color: var(--brand); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-semibold); cursor: pointer; }
+.fl-link:hover { text-decoration: underline; }
+.fl-dir { white-space: nowrap; }
+.fl-date { font-weight: var(--fw-semibold); }
+.fl-route, .fl-nums, .fl-pp, .fl-checked, .fl-hd { color: var(--text-dim); font-size: var(--fs-xs); }
+.fl-none { color: var(--text-mute); }
+.fl-total { font-size: var(--fs-base); }
+.fl-change { font-weight: var(--fw-bold); white-space: nowrap; }
+.fl-change.down { color: var(--fl-good); }
+.fl-change.up { color: var(--danger-ink); }
+.fl-change.flat { color: var(--text-mute); font-weight: var(--fw-regular); }
+.fl-low { font-size: var(--fs-xs); color: var(--fl-good); font-weight: var(--fw-bold); }
+.fl-spark { display: block; color: var(--brand); }
+.fl-quick { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: nowrap; }
+.fl-quick input[type="text"] { width: 6.5rem; min-height: 36px; padding: 0.3rem 0.5rem; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.fl-quick button { min-height: 36px; padding: 0.3rem 0.8rem; }
+
+/* Form legs and detail panel. */
+.fl-legs { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-3); margin: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.fl-legs legend { color: var(--text-dim); font-weight: var(--fw-semibold); font-size: var(--fs-sm); padding: 0 var(--sp-1); }
+.fl-leg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px dashed var(--border); }
+.fl-leg > label:first-of-type { grid-column: 1 / -1; }
+.fl-leg .fl-link { grid-column: 1 / -1; justify-self: start; }
+.panel .it-form .fl-code { text-transform: uppercase; }
+.panel .it-form input[type="datetime-local"],
+.panel .it-form input[type="url"] { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; min-height: 40px; width: 100%; }
+.fl-detail h3 { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-base); color: var(--brand); }
+.fl-detail-dirs { display: grid; gap: var(--sp-3); }
+.fl-detail-dirs h3 { margin-top: 0; }
+.fl-history { list-style: none; margin: 0 0 var(--sp-3); padding: 0; }
+.fl-history li { display: flex; gap: var(--sp-3); align-items: baseline; padding: var(--sp-1) 0; border-bottom: 1px solid var(--border); }
+.fl-hp { font-weight: var(--fw-bold); }
+.fl-history .fl-link { margin-left: auto; color: var(--danger-ink); }
