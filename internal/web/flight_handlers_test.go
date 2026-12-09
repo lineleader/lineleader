@@ -76,7 +76,7 @@ func TestFlightsPage_TableAndSort(t *testing.T) {
 	ts, store := newLedgerTestServer(t)
 	defer ts.Close()
 	id := itinTrip(t, ts.URL)
-	seedFlight(t, store, id, "Zeta Air", 2, 6, 900)  // dearest, earliest
+	seedFlight(t, store, id, "Zeta Air", 2, 6, 900)   // dearest, earliest
 	seedFlight(t, store, id, "Alpha Air", 2, 10, 500) // cheapest, later
 
 	order := func(q string) []string {
