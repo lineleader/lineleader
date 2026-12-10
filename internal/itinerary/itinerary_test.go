@@ -46,6 +46,9 @@ func TestEnums(t *testing.T) {
 	if ModeMinnieVan.Label() != "Minnie Van" || TransportMode("").Valid() || !ModeBus.Valid() {
 		t.Error("mode")
 	}
+	if ModePlane.Label() != "Flight" || !ModePlane.Valid() {
+		t.Error("plane mode")
+	}
 	for _, f := range []func() int{
 		func() int { return len(MealSlots()) },
 		func() int { return len(MealSources()) },

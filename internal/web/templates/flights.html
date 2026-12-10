@@ -1,0 +1,201 @@
+{{/* flights_page is the full-page shell for GET /trips/{id}/flights.
+     The table (#flights-table) refreshes itself on the "flights-changed"
+     event every panel mutation sends; the option form / detail live in
+     #panel, outside it, so a refresh never wipes what is being typed. */}}
+{{define "flights_page"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head_meta"}}
+  <title>lineleader — {{.Name}} flights</title>
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <div class="trip-page flights-page">
+    <header>{{template "site_nav" (dict "Active" "trips")}}</header>
+    <main>
+      <header class="trip-header it-header">
+        <a class="trip-back" href="/trips/{{.TripID}}">← Trip</a>
+        <h1>{{.Name}} · Flights</h1>
+        <button type="button" class="fl-add" hx-get="/trips/{{.TripID}}/flights/new" hx-target="#panel" hx-swap="outerHTML">Add flight option</button>
+      </header>
+      {{template "flights_table" .}}
+    </main>
+  </div>
+  <aside id="panel"></aside>
+</body>
+</html>
+{{end}}
+
+{{define "flights_table"}}
+<div id="flights-table" class="fl-wrap"
+     hx-get="/trips/{{.TripID}}/flights/table?sort={{.Sort}}"
+     hx-trigger="flights-changed from:body" hx-swap="outerHTML">
+  {{if .Err}}<p class="err" role="alert">{{.Err}}</p>{{end}}
+  {{if not .Rows}}
+  <p class="fl-empty">No flight options yet. Add one to start tracking its price.</p>
+  {{else}}
+  <nav class="fl-sort" aria-label="Sort flights">
+    <span>Sort by</span>
+    {{range .SortOpts}}<a href="/trips/{{$.TripID}}/flights?sort={{.Value}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+  </nav>
+  <div class="fl-scroll">
+  <table class="fl-table">
+    <thead>
+      <tr><th>Option</th><th>Outbound</th><th>Return</th><th class="fl-num">Price</th><th>Change</th><th>Lowest</th><th>Trend</th><th>Record price</th></tr>
+    </thead>
+    <tbody>
+    {{range .Rows}}
+    <tr class="fl-row{{if .Purchased}} fl-purchased{{end}}{{if .Dimmed}} fl-dimmed{{end}}" data-option-id="{{.ID}}">
+      <td class="fl-opt">
+        <strong>{{.Airline}}</strong>{{if .Fare}} <span class="fl-fare">{{.Fare}}</span>{{end}}
+        {{if .Purchased}}<span class="fl-badge">Purchased{{if .Paid}} · {{.Paid}}{{end}}</span>{{end}}
+        {{if .Label}}<div class="fl-label">{{.Label}}</div>{{end}}
+        <div class="fl-actions">
+          <button type="button" class="fl-link" hx-get="/trips/{{$.TripID}}/flights/{{.ID}}" hx-target="#panel" hx-swap="outerHTML">Details</button>
+          <button type="button" class="fl-link" hx-get="/trips/{{$.TripID}}/flights/{{.ID}}/edit" hx-target="#panel" hx-swap="outerHTML">Edit</button>
+        </div>
+      </td>
+      <td>{{template "flight_dir" .Out}}</td>
+      <td>{{template "flight_dir" .Ret}}</td>
+      <td class="fl-num">
+        {{if .HasPrice}}<strong class="fl-total">{{.Total}}</strong><div class="fl-pp">{{.PerPerson}} / person{{if gt .Party 1}} ({{.Party}})
+        {{end}}</div>{{else}}<span class="fl-none">no price</span>{{end}}
+      </td>
+      <td>{{if .Change.Label}}<span class="fl-change {{.Change.Class}}">{{.Change.Label}}</span>{{else}}<span class="fl-none">—</span>{{end}}
+        {{if .HasPrice}}<div class="fl-checked" title="{{.CheckedTitle}}">checked {{.Checked}}</div>{{end}}</td>
+      <td>{{if .Lowest}}{{.Lowest}}{{if .LowestIsNow}} <span class="fl-low">lowest now</span>{{end}}{{else}}<span class="fl-none">—</span>{{end}}</td>
+      <td>{{template "flight_spark" .Spark}}</td>
+      <td>
+        <form class="fl-quick" hx-post="/trips/{{$.TripID}}/flights/{{.ID}}/prices" hx-target="#flights-table" hx-swap="outerHTML">
+          <input type="hidden" name="sort" value="{{$.Sort}}">
+          <input type="text" name="price" inputmode="decimal" placeholder="$ total" aria-label="New total price for {{.Airline}}" autocomplete="off" required>
+          <button type="submit">Record</button>
+        </form>
+      </td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "flight_dir"}}{{if .}}
+<div class="fl-dir"><span class="fl-date">{{.Date}}</span> <span class="fl-times">{{.Times}}</span></div>
+<div class="fl-route">{{.Route}} · {{.Stops}} · {{.Duration}}</div>
+{{if .Flights}}<div class="fl-nums">{{.Flights}}</div>{{end}}
+{{else}}<span class="fl-none">—</span>{{end}}{{end}}
+
+{{define "flight_spark"}}{{if .N}}<svg class="fl-spark" viewBox="0 0 100 28" width="100" height="28" role="img" aria-label="Price history, {{.N}} check{{if gt .N 1}}s{{end}}">
+  {{if gt .N 1}}<polyline points="{{.Points}}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>{{end}}
+  <circle cx="{{.LastX}}" cy="{{.LastY}}" r="3" fill="currentColor"/>
+</svg>{{else}}<span class="fl-none">—</span>{{end}}{{end}}
+
+{{/* flight_leg_row is one editable leg. Takes a legForm. */}}
+{{define "flight_leg_row"}}
+<div class="fl-leg">
+  <input type="hidden" name="leg_dir" value="{{.Dir}}">
+  <label>Flight # <input type="text" name="leg_flight" value="{{.Flight}}" placeholder="DL 1234" autocomplete="off"></label>
+  <label>From <input type="text" name="leg_origin" value="{{.Origin}}" maxlength="3" placeholder="MCI" autocomplete="off" class="fl-code"></label>
+  <label>To <input type="text" name="leg_dest" value="{{.Dest}}" maxlength="3" placeholder="MCO" autocomplete="off" class="fl-code"></label>
+  <label>Departs <input type="datetime-local" name="leg_depart" value="{{.Depart}}"></label>
+  <label>Arrives <input type="datetime-local" name="leg_arrive" value="{{.Arrive}}"></label>
+  <button type="button" class="fl-link" onclick="this.closest('.fl-leg').remove()" aria-label="Remove this leg">Remove</button>
+</div>
+{{end}}
+
+{{define "flight_form"}}
+<aside id="panel" class="panel panel-sheet">
+  <header class="panel-header">
+    <h2>{{.Heading}}</h2>
+    <button type="button" hx-get="/panel/close" hx-target="#panel" hx-swap="outerHTML">Close</button>
+  </header>
+  {{if .Err}}<p class="err" role="alert">{{.Err}}</p>{{end}}
+  <form class="it-form fl-form"
+        {{if .OptionID}}hx-post="/trips/{{.TripID}}/flights/{{.OptionID}}"{{else}}hx-post="/trips/{{.TripID}}/flights"{{end}}
+        hx-target="#panel" hx-swap="outerHTML">
+    <label>Airline <input type="text" name="airline" value="{{.F.Airline}}" autocomplete="off" required></label>
+    <div class="it-times">
+      <label>Fare class
+        <select name="fare_class"><option value="">Unspecified</option>
+          {{range .Fares}}<option value="{{.Value}}"{{if eq .Value $.F.Fare}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <label>Party size <input type="number" name="party_size" min="1" max="99" value="{{.F.Party}}" inputmode="numeric" required></label>
+    </div>
+    <label>Label (optional) <input type="text" name="label" value="{{.F.Label}}" placeholder="e.g. Morning nonstop" autocomplete="off"></label>
+    {{if not .OptionID}}<label>Price now, party total (optional) <input type="text" name="price" value="{{.F.Price}}" inputmode="decimal" placeholder="1234.00" autocomplete="off"></label>{{end}}
+
+    <fieldset class="fl-legs"><legend>Outbound</legend>
+      <div id="legs-out">{{range .Out}}{{template "flight_leg_row" .}}{{end}}</div>
+      <button type="button" class="fl-link" hx-get="/trips/{{.TripID}}/flights/legs/new?dir=out" hx-target="#legs-out" hx-swap="beforeend">Add connection</button>
+    </fieldset>
+    <fieldset class="fl-legs"><legend>Return (leave blank for one-way)</legend>
+      <div id="legs-return">{{range .Ret}}{{template "flight_leg_row" .}}{{end}}</div>
+      <button type="button" class="fl-link" hx-get="/trips/{{.TripID}}/flights/legs/new?dir=return" hx-target="#legs-return" hx-swap="beforeend">Add connection</button>
+    </fieldset>
+
+    <label>Booking link (optional) <input type="url" name="booking_url" value="{{.F.URL}}" autocomplete="off"></label>
+    <label>Notes <textarea name="notes" rows="3">{{.F.Notes}}</textarea></label>
+
+    <div class="it-form-actions">
+      <button type="submit" class="it-save">{{if .OptionID}}Save{{else}}Add{{end}}</button>
+      {{if .OptionID}}<button type="button" class="it-delete"
+              hx-delete="/trips/{{.TripID}}/flights/{{.OptionID}}"
+              hx-confirm="Delete this flight option and its price history?"
+              hx-target="#panel" hx-swap="outerHTML">Delete</button>{{end}}
+    </div>
+  </form>
+</aside>
+{{end}}
+
+{{/* flight_detail is the option's panel: legs, price history with delete,
+     record-with-date, booking link, notes, and purchase / unpurchase. */}}
+{{define "flight_detail"}}{{with .Row}}
+<aside id="panel" class="panel panel-sheet fl-detail">
+  <header class="panel-header">
+    <h2>{{.Airline}}{{if .Fare}} · {{.Fare}}{{end}}</h2>
+    <button type="button" hx-get="/panel/close" hx-target="#panel" hx-swap="outerHTML">Close</button>
+  </header>
+  {{if $.Err}}<p class="err" role="alert">{{$.Err}}</p>{{end}}
+  {{if .Label}}<p class="fl-label">{{.Label}}</p>{{end}}
+  <div class="fl-detail-dirs">
+    {{if .Out}}<div><h3>Outbound</h3>{{template "flight_dir" .Out}}</div>{{end}}
+    {{if .Ret}}<div><h3>Return</h3>{{template "flight_dir" .Ret}}</div>{{end}}
+  </div>
+  {{if .BookingURL}}<p><a href="{{.BookingURL}}" target="_blank" rel="noopener noreferrer">Booking link ↗</a></p>{{end}}
+  {{if .Notes}}<p class="fl-notes">{{.Notes}}</p>{{end}}
+
+  <h3>Price history</h3>
+  {{if .Prices}}
+  <ul class="fl-history">
+    {{range .Prices}}<li><span class="fl-hp">{{.Total}}</span> <span class="fl-hd">{{.Observed}}</span>
+      <button type="button" class="fl-link" hx-delete="/trips/{{$.TripID}}/flights/{{$.Row.ID}}/prices/{{.ID}}" hx-confirm="Delete this price?" hx-target="#panel" hx-swap="outerHTML" aria-label="Delete price {{.Total}}">Delete</button></li>{{end}}
+  </ul>
+  {{else}}<p class="fl-none">No prices recorded yet.</p>{{end}}
+  <form class="it-form fl-form" hx-post="/trips/{{$.TripID}}/flights/{{.ID}}/prices" hx-target="#panel" hx-swap="outerHTML">
+    <input type="hidden" name="from" value="panel">
+    <div class="it-times">
+      <label>Party total <input type="text" name="price" inputmode="decimal" autocomplete="off" required></label>
+      <label>Observed <input type="date" name="observed" value="{{$.Today}}"></label>
+    </div>
+    <div class="it-form-actions"><button type="submit" class="it-save">Record price</button></div>
+  </form>
+
+  <h3>Purchase</h3>
+  {{if .Purchased}}
+  <p>Purchased{{if .Paid}} for <strong>{{.Paid}}</strong>{{end}}{{if .Confirmation}} · Conf. {{.Confirmation}}{{end}}</p>
+  <button type="button" class="it-delete" hx-post="/trips/{{$.TripID}}/flights/{{.ID}}/unpurchase"
+          hx-confirm="Unmark as purchased? Itinerary entries made from it are removed."
+          hx-target="#panel" hx-swap="outerHTML">Unmark purchased</button>
+  {{else}}
+  <form class="it-form fl-form" hx-post="/trips/{{$.TripID}}/flights/{{.ID}}/purchase" hx-target="#panel" hx-swap="outerHTML">
+    <label>Paid (party total) <input type="text" name="paid" value="{{$.PaidInput}}" inputmode="decimal" autocomplete="off" required></label>
+    <label>Confirmation # <input type="text" name="confirmation" value="{{$.Conf}}" autocomplete="off"></label>
+    <label class="it-check"><input type="checkbox" name="add_to_itinerary" value="on"{{if $.AddItin}} checked{{end}}> Add to itinerary</label>
+    <div class="it-form-actions"><button type="submit" class="it-save">Mark purchased</button></div>
+  </form>
+  {{end}}
+</aside>
+{{end}}{{end}}

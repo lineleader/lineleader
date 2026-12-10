@@ -181,11 +181,12 @@ const (
 	ModeCar       TransportMode = "car"
 	ModeRideshare TransportMode = "rideshare"
 	ModeMinnieVan TransportMode = "minnie_van"
+	ModePlane     TransportMode = "plane"
 	ModeOther     TransportMode = "other"
 )
 
 func TransportModes() []TransportMode {
-	return []TransportMode{ModeBus, ModeMonorail, ModeSkyliner, ModeBoat, ModeWalk, ModeCar, ModeRideshare, ModeMinnieVan, ModeOther}
+	return []TransportMode{ModeBus, ModeMonorail, ModeSkyliner, ModeBoat, ModeWalk, ModeCar, ModeRideshare, ModeMinnieVan, ModePlane, ModeOther}
 }
 
 func (m TransportMode) Label() string {
@@ -206,6 +207,8 @@ func (m TransportMode) Label() string {
 		return "Rideshare"
 	case ModeMinnieVan:
 		return "Minnie Van"
+	case ModePlane:
+		return "Flight"
 	case ModeOther:
 		return "Other"
 	}
@@ -328,7 +331,7 @@ func appliesTo(k Kind) applies {
 	case KindLightningLane:
 		return applies{park: true, llPass: true, booked: true, confirmation: true}
 	case KindTransport:
-		return applies{transport: true}
+		return applies{transport: true, booked: true, confirmation: true}
 	}
 	return applies{}
 }

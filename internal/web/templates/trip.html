@@ -9,6 +9,7 @@
     </span>
     {{template "book_controls" .}}
     <a class="trip-itinerary" href="/trips/{{.ID}}/itinerary">Itinerary</a>
+    <a class="trip-itinerary" href="/trips/{{.ID}}/flights">Flights</a>
     <button type="button"
             class="trip-filters"
             hx-get="/trips/{{.ID}}/filters"
@@ -16,6 +17,8 @@
             hx-swap="outerHTML">Filters</button>
     <button type="button" class="trip-remove" hx-delete="/trips/{{.ID}}" hx-confirm="Delete this trip?">Delete trip</button>
   </header>
+
+  {{if .FlightsSummary}}<p class="trip-flights"><a href="/trips/{{.ID}}/flights">{{.FlightsSummary}}</a></p>{{end}}
 
   <form class="trip-form"
         hx-post="/trips/{{.ID}}"

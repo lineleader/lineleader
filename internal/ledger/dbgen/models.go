@@ -38,6 +38,45 @@ type Entry struct {
 	ContractID  sql.NullInt64
 }
 
+type FlightLeg struct {
+	ID           int64
+	OptionID     int64
+	Direction    string
+	Seq          int32
+	FlightNumber string
+	Origin       string
+	Destination  string
+	DepartAt     time.Time
+	ArriveAt     time.Time
+}
+
+type FlightLegItineraryItem struct {
+	LegID  int64
+	ItemID int64
+}
+
+type FlightOption struct {
+	ID           int64
+	TripID       int64
+	Airline      string
+	FareClass    string
+	PartySize    int32
+	Label        string
+	BookingUrl   string
+	Notes        string
+	PurchasedAt  sql.NullTime
+	PaidCents    sql.NullInt64
+	Confirmation string
+	UpdatedAt    time.Time
+}
+
+type FlightPrice struct {
+	ID         int64
+	OptionID   int64
+	ObservedAt time.Time
+	TotalCents int64
+}
+
 type ItineraryItem struct {
 	ID            int64
 	TripID        int64
