@@ -72,7 +72,7 @@ func (h *handlers) buildFlightsView(ctx context.Context, t ledger.Trip, sortPara
 	}
 	now := time.Now()
 	for _, o := range opts {
-		v.Rows = append(v.Rows, buildFlightRow(o, v.AnyPurchased, now))
+		v.Rows = append(v.Rows, buildFlightRow(o, t, v.AnyPurchased, now))
 	}
 	return v, nil
 }
@@ -339,13 +339,13 @@ type flightDetailView struct {
 	Today     string
 }
 
-func (h *handlers) renderFlightDetail(w http.ResponseWriter, tripID int64, o flight.Option, errMsg, paid, conf string, addItin bool) {
-	row := buildFlightRow(o, false, time.Now())
+func (h *handlers) renderFlightDetail(w http.ResponseWriter, t ledger.Trip, o flight.Option, errMsg, paid, conf string, addItin bool) {
+	row := buildFlightRow(o, t, false, time.Now())
 	if paid == "" {
 		paid = row.LatestInput
 	}
 	h.render(w, "flight_detail", flightDetailView{
-		TripID: tripID, Row: row, Err: errMsg, PaidInput: paid, Conf: conf, AddItin: addItin,
+		TripID: t.ID, Row: row, Err: errMsg, PaidInput: paid, Conf: conf, AddItin: addItin,
 		Today: time.Now().Format(dayLayout),
 	})
 }
@@ -360,7 +360,7 @@ func (h *handlers) flightDetail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.renderFlightDetail(w, t.ID, o, "", "", "", true)
+	h.renderFlightDetail(w, t, o, "", "", "", true)
 }
 
 // flightRecordPrice handles POST /trips/{id}/flights/{oid}/prices. From the
@@ -382,7 +382,7 @@ func (h *handlers) flightRecordPrice(w http.ResponseWriter, r *http.Request) {
 	fromPanel := r.PostForm.Get("from") == "panel"
 	fail := func(msg string) {
 		if fromPanel {
-			h.renderFlightDetail(w, t.ID, o, msg, "", "", true)
+			h.renderFlightDetail(w, t, o, msg, "", "", true)
 		} else {
 			h.renderFlightsTable(w, r, t, r.PostForm.Get("sort"), msg)
 		}
@@ -428,7 +428,7 @@ func (h *handlers) flightPanelAfterChange(w http.ResponseWriter, r *http.Request
 		return
 	}
 	w.Header().Set("HX-Trigger", flightsChangedEvent)
-	h.renderFlightDetail(w, t.ID, o, "", "", "", true)
+	h.renderFlightDetail(w, t, o, "", "", "", true)
 }
 
 // flightDeletePrice handles DELETE /trips/{id}/flights/{oid}/prices/{pid}.
@@ -472,14 +472,14 @@ func (h *handlers) flightPurchase(w http.ResponseWriter, r *http.Request) {
 	addItin := f.Get("add_to_itinerary") != ""
 	paid, err := parseDollars(paidIn)
 	if err != nil {
-		h.renderFlightDetail(w, t.ID, o, "The paid amount must be a dollar amount like 412.50.", paidIn, conf, addItin)
+		h.renderFlightDetail(w, t, o, "The paid amount must be a dollar amount like 412.50.", paidIn, conf, addItin)
 		return
 	}
 	err = h.store.PurchaseFlightOption(r.Context(), t.ID, o.ID, paid, conf, addItin)
 	var verr *ledger.ValidationError
 	switch {
 	case errors.As(err, &verr):
-		h.renderFlightDetail(w, t.ID, o, verr.Msg, paidIn, conf, addItin)
+		h.renderFlightDetail(w, t, o, verr.Msg, paidIn, conf, addItin)
 	case err != nil:
 		h.flightFail(w, r, err)
 	default:

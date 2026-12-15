@@ -93,9 +93,15 @@ type dirSummaryView struct {
 	Stops    string // "nonstop" / "1 stop"
 	Duration string
 	Flights  string // "DL 123, DL 456"
+
+	// DateMismatch is set when the first leg departs on a different day than
+	// the trip's start (outbound) or end (return); ExpectedDate is that trip
+	// date ("Sat Jan 2"). Never set when the trip date is unknown.
+	DateMismatch bool
+	ExpectedDate string
 }
 
-func directionSummary(o flight.Option, d flight.Direction) (dirSummaryView, bool) {
+func directionSummary(o flight.Option, d flight.Direction, trip ledger.Trip) (dirSummaryView, bool) {
 	var legs []flight.Leg
 	for _, l := range o.Legs {
 		if l.Direction == d {
@@ -111,6 +117,14 @@ func directionSummary(o flight.Option, d flight.Direction) (dirSummaryView, bool
 		Date:  first.Depart.Format("Mon Jan 2"),
 		Times: first.Depart.Format("3:04pm") + " → " + last.Arrive.Format("3:04pm"),
 		Route: first.Origin + " → " + last.Destination,
+	}
+	expected := trip.StartDate
+	if d == flight.DirReturn {
+		expected = trip.EndDate
+	}
+	if !expected.IsZero() {
+		v.ExpectedDate = expected.Format("Mon Jan 2")
+		v.DateMismatch = first.Depart.Format(legDateLayout) != expected.Format(legDateLayout)
 	}
 	dayOf := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
 	if n := int(dayOf(last.Arrive).Sub(dayOf(first.Depart)) / (24 * time.Hour)); n > 0 {
@@ -192,16 +206,16 @@ type flightRowView struct {
 	LatestInput  string         // prefill for the paid / price fields
 }
 
-func buildFlightRow(o flight.Option, anyPurchased bool, now time.Time) flightRowView {
+func buildFlightRow(o flight.Option, trip ledger.Trip, anyPurchased bool, now time.Time) flightRowView {
 	v := flightRowView{
 		ID: o.ID, Airline: o.Airline, Fare: o.FareClass.Label(), Label: o.Label, Party: o.PartySize,
 		Purchased: o.Purchased(), Dimmed: anyPurchased && !o.Purchased(),
 		Confirmation: o.Confirmation, BookingURL: o.BookingURL, Notes: o.Notes,
 	}
-	if s, ok := directionSummary(o, flight.DirOut); ok {
+	if s, ok := directionSummary(o, flight.DirOut, trip); ok {
 		v.Out = &s
 	}
-	if s, ok := directionSummary(o, flight.DirReturn); ok {
+	if s, ok := directionSummary(o, flight.DirReturn, trip); ok {
 		v.Ret = &s
 	}
 	if o.PaidCents != nil {

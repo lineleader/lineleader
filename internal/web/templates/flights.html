@@ -82,7 +82,8 @@
 {{end}}
 
 {{define "flight_dir"}}{{if .}}
-<div class="fl-dir"><span class="fl-date">{{.Date}}</span> <span class="fl-times">{{.Times}}</span></div>
+<div class="fl-times">{{.Times}}</div>
+<div class="fl-date{{if .DateMismatch}} fl-date-off{{end}}"{{if .DateMismatch}} title="Trip {{if eq .Label "Return"}}ends{{else}}starts{{end}} {{.ExpectedDate}}"{{end}}>{{.Date}}</div>
 <div class="fl-route">{{.Route}} · {{.Stops}} · {{.Duration}}</div>
 {{if .Flights}}<div class="fl-nums">{{.Flights}}</div>{{end}}
 {{else}}<span class="fl-none">—</span>{{end}}{{end}}

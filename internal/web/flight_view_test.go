@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lineleader/lineleader/internal/flight"
+	"github.com/lineleader/lineleader/internal/ledger"
 )
 
 func TestSparkline(t *testing.T) {
@@ -89,18 +90,18 @@ func TestDirectionSummary(t *testing.T) {
 		{Direction: flight.DirOut, Origin: "ATL", Destination: "MCO", Depart: lt("2027-01-05 11:30"), Arrive: lt("2027-01-05 13:05")},
 		{Direction: flight.DirReturn, Origin: "MCO", Destination: "MCI", Depart: lt("2027-01-12 22:00"), Arrive: lt("2027-01-13 00:30")},
 	}}
-	out, ok := directionSummary(o, flight.DirOut)
+	out, ok := directionSummary(o, flight.DirOut, ledger.Trip{})
 	if !ok {
 		t.Fatal("no outbound")
 	}
 	if out.Date != "Tue Jan 5" || out.Times != "8:15am → 1:05pm" || out.Route != "MCI → MCO" || out.Stops != "1 stop" || out.Duration != "4h 50m" {
 		t.Errorf("out: %+v", out)
 	}
-	ret, _ := directionSummary(o, flight.DirReturn)
+	ret, _ := directionSummary(o, flight.DirReturn, ledger.Trip{})
 	if ret.Stops != "nonstop" || !strings.Contains(ret.Times, "+1") {
 		t.Errorf("ret: %+v", ret)
 	}
-	if _, ok := directionSummary(flight.Option{}, flight.DirOut); ok {
+	if _, ok := directionSummary(flight.Option{}, flight.DirOut, ledger.Trip{}); ok {
 		t.Error("empty option should have no summary")
 	}
 }
@@ -117,5 +118,33 @@ func TestChangeView(t *testing.T) {
 	}
 	if c := changeView(0, false); c.Label != "" {
 		t.Errorf("%+v", c)
+	}
+}
+
+func TestDirectionSummary_DateMismatch(t *testing.T) {
+	o := flight.Option{Legs: []flight.Leg{
+		{Direction: flight.DirOut, Origin: "MCI", Destination: "MCO", Depart: lt("2027-01-05 08:15"), Arrive: lt("2027-01-05 10:40")},
+		{Direction: flight.DirReturn, Origin: "MCO", Destination: "MCI", Depart: lt("2027-01-12 22:00"), Arrive: lt("2027-01-13 00:30")},
+	}}
+	day := func(s string) time.Time { return lt(s + " 00:00") }
+	match := ledger.Trip{StartDate: day("2027-01-05"), EndDate: day("2027-01-12")}
+	if out, _ := directionSummary(o, flight.DirOut, match); out.DateMismatch {
+		t.Errorf("matching outbound flagged: %+v", out)
+	}
+	if ret, _ := directionSummary(o, flight.DirReturn, match); ret.DateMismatch {
+		t.Errorf("matching return flagged: %+v", ret)
+	}
+	off := ledger.Trip{StartDate: day("2027-01-02"), EndDate: day("2027-01-10")}
+	out, _ := directionSummary(o, flight.DirOut, off)
+	if !out.DateMismatch || out.ExpectedDate != "Sat Jan 2" {
+		t.Errorf("out: %+v", out)
+	}
+	ret, _ := directionSummary(o, flight.DirReturn, off)
+	if !ret.DateMismatch || ret.ExpectedDate != "Sun Jan 10" {
+		t.Errorf("ret: %+v", ret)
+	}
+	// Unknown trip dates never mismatch.
+	if out, _ := directionSummary(o, flight.DirOut, ledger.Trip{}); out.DateMismatch {
+		t.Errorf("zero trip date flagged: %+v", out)
 	}
 }

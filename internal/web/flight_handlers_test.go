@@ -377,3 +377,12 @@ func TestFlightEditForm_OneWayReturnRowPrefilled(t *testing.T) {
 	_, body := getBody(t, flightURL(ts.URL, id, fmt.Sprintf("/%d/edit", oid)))
 	mustContain(t, body, `name="leg_depart_date" value="2026-01-09"`)
 }
+
+func TestFlightsTable_DateMismatchHighlighted(t *testing.T) {
+	ts, store := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL) // trip is Jan 2026; seeded flights are Jan 2027
+	seedFlight(t, store, id, "Delta", 2, 8, 500)
+	_, body := getBody(t, flightURL(ts.URL, id, ""))
+	mustContain(t, body, `fl-date fl-date-off`, `title="Trip starts Mon Jan 5"`, `title="Trip ends Fri Jan 9"`)
+}
