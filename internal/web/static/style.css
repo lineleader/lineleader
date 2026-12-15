@@ -1663,6 +1663,9 @@ button:focus-visible {
 .fl-legs legend { color: var(--text-dim); font-weight: var(--fw-semibold); font-size: var(--fs-sm); padding: 0 var(--sp-1); }
 .fl-leg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px dashed var(--border); }
 .fl-leg > label:first-of-type { grid-column: 1 / -1; }
+.fl-when { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.fl-when-label { color: var(--text-dim); font-size: var(--fs-sm); }
+.fl-when input { width: 100%; min-width: 0; }
 .fl-leg .fl-link { grid-column: 1 / -1; justify-self: start; }
 .panel .it-form .fl-code { text-transform: uppercase; }
 .panel .it-form input[type="datetime-local"],

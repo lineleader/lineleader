@@ -47,8 +47,8 @@ func flightFormValues(airline string) url.Values {
 		"leg_dir":    {"out", "return"},
 		"leg_flight": {"DL1", "DL2"},
 		"leg_origin": {"MCI", "MCO"}, "leg_dest": {"MCO", "MCI"},
-		"leg_depart": {"2027-01-05T08:00", "2027-01-12T15:00"},
-		"leg_arrive": {"2027-01-05T11:00", "2027-01-12T18:00"},
+		"leg_depart_date": {"2027-01-05", "2027-01-12"}, "leg_depart_time": {"08:00", "15:00"},
+		"leg_arrive_date": {"2027-01-05", "2027-01-12"}, "leg_arrive_time": {"11:00", "18:00"},
 	}
 }
 
@@ -125,7 +125,7 @@ func TestFlightCreate_AndValidation(t *testing.T) {
 	if resp.StatusCode != 200 || resp.Header.Get("HX-Trigger") != "" {
 		t.Fatalf("bad create: %d trigger %q", resp.StatusCode, resp.Header.Get("HX-Trigger"))
 	}
-	mustContain(t, body, "airport codes", `value="Spirit"`, `value="cheap one"`, `value="XX"`, `value="2027-01-05T08:00"`)
+	mustContain(t, body, "airport codes", `value="Spirit"`, `value="cheap one"`, `value="XX"`, `value="2027-01-05"`, `value="08:00"`)
 	if opts, _ := store.ListFlightOptions(context.Background(), id); len(opts) != 1 {
 		t.Errorf("invalid option stored: %d", len(opts))
 	}
@@ -150,7 +150,7 @@ func TestFlightNewForm_DefaultsPartyFromPreviousOption(t *testing.T) {
 	if status != 200 {
 		t.Fatal(status)
 	}
-	mustContain(t, frag, `name="leg_dir" value="return"`, `name="leg_depart"`)
+	mustContain(t, frag, `name="leg_dir" value="return"`, `name="leg_depart_date"`, `name="leg_depart_time"`, `name="leg_arrive_date"`, `name="leg_arrive_time"`)
 	mustNotContain(t, frag, "<html")
 }
 
@@ -161,7 +161,7 @@ func TestFlightEditUpdateDelete(t *testing.T) {
 	oid := seedFlight(t, store, id, "Delta", 2, 8, 500)
 
 	_, body := getBody(t, flightURL(ts.URL, id, fmt.Sprintf("/%d/edit", oid)))
-	mustContain(t, body, `value="Delta"`, `value="2027-01-05T08:00"`, `value="XX1"`)
+	mustContain(t, body, `value="Delta"`, `value="2027-01-05"`, `value="08:00"`, `value="XX1"`)
 	mustNotContain(t, body, `name="price"`) // initial price is create-only
 
 	v := flightFormValues("Delta Updated")
@@ -338,4 +338,42 @@ func TestTripPage_FlightsSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustContain(t, tripPage(), "Flights: Delta $512.25 paid")
+}
+
+func TestFlightForms_PrefillTripDates(t *testing.T) {
+	ts, store := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL) // 2026-01-05 .. 2026-01-09
+
+	_, body := getBody(t, flightURL(ts.URL, id, "/new"))
+	mustContain(t, body,
+		`name="leg_depart_date" value="2026-01-05"`, `name="leg_arrive_date" value="2026-01-05"`,
+		`name="leg_depart_date" value="2026-01-09"`, `name="leg_arrive_date" value="2026-01-09"`)
+
+	_, frag := getBody(t, flightURL(ts.URL, id, "/legs/new?dir=return"))
+	mustContain(t, frag, `name="leg_depart_date" value="2026-01-09"`)
+	_, frag = getBody(t, flightURL(ts.URL, id, "/legs/new?dir=out"))
+	mustContain(t, frag, `name="leg_depart_date" value="2026-01-05"`)
+
+	// Edit keeps stored values; a one-way option's blank return row is prefilled.
+	oid := seedFlight(t, store, id, "Delta", 2, 8, 0)
+	_, body = getBody(t, flightURL(ts.URL, id, fmt.Sprintf("/%d/edit", oid)))
+	mustContain(t, body, `name="leg_depart_date" value="2027-01-05"`)
+	mustNotContain(t, body, `value="2026-01-05"`)
+}
+
+func TestFlightEditForm_OneWayReturnRowPrefilled(t *testing.T) {
+	ts, store := newLedgerTestServer(t)
+	defer ts.Close()
+	id := itinTrip(t, ts.URL)
+	oid, err := store.CreateFlightOption(context.Background(), flight.Option{
+		TripID: id, Airline: "Delta", PartySize: 1,
+		Legs: []flight.Leg{{Direction: flight.DirOut, Origin: "MCI", Destination: "MCO",
+			Depart: time.Date(2027, 1, 5, 8, 0, 0, 0, time.UTC), Arrive: time.Date(2027, 1, 5, 11, 0, 0, 0, time.UTC)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body := getBody(t, flightURL(ts.URL, id, fmt.Sprintf("/%d/edit", oid)))
+	mustContain(t, body, `name="leg_depart_date" value="2026-01-09"`)
 }

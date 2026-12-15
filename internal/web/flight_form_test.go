@@ -23,8 +23,10 @@ func baseFlightValues() url.Values {
 		"leg_dir":    {"out", "out", "return", "return"},
 		"leg_flight": {"dl1", "dl2", "dl3", ""},
 		"leg_origin": {"mci", "atl", "mco", ""}, "leg_dest": {"atl", "mco", "mci", ""},
-		"leg_depart": {"2027-01-05T08:00", "2027-01-05T11:00", "2027-01-12T18:00", ""},
-		"leg_arrive": {"2027-01-05T10:00", "2027-01-05T12:30", "2027-01-12T21:00", ""},
+		"leg_depart_date": {"2027-01-05", "2027-01-05", "2027-01-12", ""},
+		"leg_depart_time": {"08:00", "11:00", "18:00", ""},
+		"leg_arrive_date": {"2027-01-05", "2027-01-05", "2027-01-12", ""},
+		"leg_arrive_time": {"10:00", "12:30", "21:00", ""},
 	}
 }
 
@@ -51,9 +53,10 @@ func TestParseFlightForm_OK(t *testing.T) {
 
 func TestParseFlightForm_Errors(t *testing.T) {
 	cases := map[string]func(v url.Values){
-		"party":  func(v url.Values) { v.Set("party_size", "x") },
-		"price":  func(v url.Values) { v.Set("price", "abc") },
-		"depart": func(v url.Values) { v["leg_depart"][0] = "tomorrow" },
+		"party":        func(v url.Values) { v.Set("party_size", "x") },
+		"price":        func(v url.Values) { v.Set("price", "abc") },
+		"depart":       func(v url.Values) { v["leg_depart_time"][0] = "soon" },
+		"missing time": func(v url.Values) { v["leg_arrive_time"][0] = "" },
 	}
 	for name, mut := range cases {
 		v := baseFlightValues()
@@ -75,5 +78,28 @@ func TestParseFlightForm_NoPrice(t *testing.T) {
 	_, _, has, err := parseFlightForm(flightFormReq(v)).option()
 	if err != nil || has {
 		t.Errorf("err=%v has=%v", err, has)
+	}
+}
+
+func TestLegForm_BlankIgnoresPrefilledDates(t *testing.T) {
+	if !(legForm{DepartDate: "2027-01-12", ArriveDate: "2027-01-12"}).blank() {
+		t.Error("date-only leg should be blank")
+	}
+	if (legForm{DepartDate: "2027-01-12", DepartTime: "08:00"}).blank() {
+		t.Error("leg with a time is not blank")
+	}
+	v := baseFlightValues()
+	v["leg_depart_date"][3], v["leg_arrive_date"][3] = "2027-01-12", "2027-01-12"
+	o, _, _, err := parseFlightForm(flightFormReq(v)).option()
+	if err != nil || len(o.Legs) != 3 {
+		t.Errorf("prefilled untouched leg should be skipped: %v %d", err, len(o.Legs))
+	}
+}
+
+func TestFormFromOption_SplitsDateAndTime(t *testing.T) {
+	o := flight.Option{Legs: []flight.Leg{{Direction: flight.DirOut, Depart: lt("2027-01-05 08:15"), Arrive: lt("2027-01-05 13:05")}}}
+	l := formFromOption(o).Legs[0]
+	if l.DepartDate != "2027-01-05" || l.DepartTime != "08:15" || l.ArriveDate != "2027-01-05" || l.ArriveTime != "13:05" {
+		t.Errorf("%+v", l)
 	}
 }

@@ -99,8 +99,16 @@
   <label>Flight # <input type="text" name="leg_flight" value="{{.Flight}}" placeholder="DL 1234" autocomplete="off"></label>
   <label>From <input type="text" name="leg_origin" value="{{.Origin}}" maxlength="3" placeholder="MCI" autocomplete="off" class="fl-code"></label>
   <label>To <input type="text" name="leg_dest" value="{{.Dest}}" maxlength="3" placeholder="MCO" autocomplete="off" class="fl-code"></label>
-  <label>Departs <input type="datetime-local" name="leg_depart" value="{{.Depart}}"></label>
-  <label>Arrives <input type="datetime-local" name="leg_arrive" value="{{.Arrive}}"></label>
+  <div class="fl-when">
+    <span class="fl-when-label">Departs</span>
+    <input type="date" name="leg_depart_date" value="{{.DepartDate}}" aria-label="Departure date">
+    <input type="time" name="leg_depart_time" value="{{.DepartTime}}" aria-label="Departure time">
+  </div>
+  <div class="fl-when">
+    <span class="fl-when-label">Arrives</span>
+    <input type="date" name="leg_arrive_date" value="{{.ArriveDate}}" aria-label="Arrival date">
+    <input type="time" name="leg_arrive_time" value="{{.ArriveTime}}" aria-label="Arrival time">
+  </div>
   <button type="button" class="fl-link" onclick="this.closest('.fl-leg').remove()" aria-label="Remove this leg">Remove</button>
 </div>
 {{end}}

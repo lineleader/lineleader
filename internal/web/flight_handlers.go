@@ -163,7 +163,31 @@ type flightFormView struct {
 	Out, Ret []legForm
 }
 
-func (h *handlers) renderFlightForm(w http.ResponseWriter, tripID, optionID int64, f flightForm, errMsg string) {
+// tripLegDates are the trip's dates (legDateLayout, "" when unknown) used to
+// prefill blank leg rows.
+func tripLegDates(t ledger.Trip) (start, end string) {
+	if !t.StartDate.IsZero() {
+		start = t.StartDate.Format(legDateLayout)
+	}
+	if !t.EndDate.IsZero() {
+		end = t.EndDate.Format(legDateLayout)
+	}
+	return start, end
+}
+
+// blankLeg is an empty leg row heading dir, dated on the trip's start (out)
+// or end (return) when known.
+func blankLeg(t ledger.Trip, dir flight.Direction) legForm {
+	start, end := tripLegDates(t)
+	date := start
+	if dir == flight.DirReturn {
+		date = end
+	}
+	return legForm{Dir: string(dir), DepartDate: date, ArriveDate: date}
+}
+
+func (h *handlers) renderFlightForm(w http.ResponseWriter, t ledger.Trip, optionID int64, f flightForm, errMsg string) {
+	tripID := t.ID
 	v := flightFormView{TripID: tripID, OptionID: optionID, Err: errMsg, F: f, Heading: "Add flight option"}
 	if optionID != 0 {
 		v.Heading = "Edit flight option"
@@ -180,10 +204,10 @@ func (h *handlers) renderFlightForm(w http.ResponseWriter, tripID, optionID int6
 		}
 	}
 	if len(v.Out) == 0 {
-		v.Out = []legForm{{Dir: string(flight.DirOut)}}
+		v.Out = []legForm{blankLeg(t, flight.DirOut)}
 	}
 	if len(v.Ret) == 0 {
-		v.Ret = []legForm{{Dir: string(flight.DirReturn)}}
+		v.Ret = []legForm{blankLeg(t, flight.DirReturn)}
 	}
 	h.render(w, "flight_form", v)
 }
@@ -198,7 +222,7 @@ func (h *handlers) flightNewForm(w http.ResponseWriter, r *http.Request) {
 	if opts, err := h.store.ListFlightOptions(r.Context(), t.ID); err == nil && len(opts) > 0 {
 		party = opts[len(opts)-1].PartySize
 	}
-	h.renderFlightForm(w, t.ID, 0, flightForm{Party: strconv.Itoa(party)}, "")
+	h.renderFlightForm(w, t, 0, flightForm{Party: strconv.Itoa(party)}, "")
 }
 
 // flightEditForm handles GET /trips/{id}/flights/{oid}/edit.
@@ -211,13 +235,14 @@ func (h *handlers) flightEditForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.renderFlightForm(w, t.ID, o.ID, formFromOption(o), "")
+	h.renderFlightForm(w, t, o.ID, formFromOption(o), "")
 }
 
 // flightLegRow handles GET /trips/{id}/flights/legs/new?dir=out|return: one
 // blank leg row, appended into the form by the "Add connection" button.
 func (h *handlers) flightLegRow(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.flightTrip(w, r); !ok {
+	t, ok := h.flightTrip(w, r)
+	if !ok {
 		return
 	}
 	dir := flight.Direction(r.URL.Query().Get("dir"))
@@ -225,7 +250,7 @@ func (h *handlers) flightLegRow(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad direction", http.StatusBadRequest)
 		return
 	}
-	h.render(w, "flight_leg_row", legForm{Dir: string(dir)})
+	h.render(w, "flight_leg_row", blankLeg(t, dir))
 }
 
 // flightSave is the shared create/update path. Rejected submissions re-render
@@ -238,7 +263,7 @@ func (h *handlers) flightSave(w http.ResponseWriter, r *http.Request, t ledger.T
 	}
 	o, price, hasPrice, err := ff.option()
 	if err != nil {
-		h.renderFlightForm(w, t.ID, optionID, ff, err.Error())
+		h.renderFlightForm(w, t, optionID, ff, err.Error())
 		return
 	}
 	o.TripID = t.ID
@@ -255,7 +280,7 @@ func (h *handlers) flightSave(w http.ResponseWriter, r *http.Request, t ledger.T
 	var verr *ledger.ValidationError
 	switch {
 	case errors.As(err, &verr):
-		h.renderFlightForm(w, t.ID, optionID, ff, verr.Msg)
+		h.renderFlightForm(w, t, optionID, ff, verr.Msg)
 	case err != nil:
 		h.flightFail(w, r, err)
 	default:
