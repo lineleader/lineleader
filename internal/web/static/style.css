@@ -779,17 +779,26 @@ button:focus-visible {
 }
 
 .select-btn {
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  border: 1px solid var(--primary);
+  background: var(--primary-tint);
+  color: var(--primary-ink);
+  font-weight: var(--fw-black);
   min-width: 2rem;
   padding: var(--sp-1) var(--sp-2);
   border-radius: var(--radius-pill);
   text-align: center;
 }
+.select-btn:hover { background: var(--primary); color: var(--on-primary); }
 .results-table tr.selected .select-btn {
   background: var(--brand);
   color: var(--on-brand);
   border-color: transparent;
+}
+/* The ✓ removes on click, so its hover warns in the danger tokens. */
+.results-table tr.selected .select-btn:hover {
+  background: var(--danger-tint);
+  color: var(--danger-ink);
+  border-color: var(--danger);
 }
 
 .empty, .err { color: var(--text-mute); padding: 0.6rem 0; }

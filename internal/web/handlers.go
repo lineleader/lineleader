@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -402,7 +403,9 @@ func (h *handlers) clearBudgetOverride(w http.ResponseWriter, r *http.Request) {
 }
 
 // addStay handles POST /trips/{id}/stays/{row}: collects one search result
-// row onto the trip as a new, unbooked ledger.TripStay.
+// row onto the trip as a new, unbooked ledger.TripStay. It is idempotent: a
+// row the trip already holds (see stayKey) inserts nothing and just
+// re-renders, so a stale page or double click cannot duplicate a stay.
 func (h *handlers) addStay(w http.ResponseWriter, r *http.Request) {
 	id, ok := tripID(w, r)
 	if !ok {
@@ -445,6 +448,12 @@ func (h *handlers) addStay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := results[row]
+
+	key := stayKey(res)
+	if slices.ContainsFunc(stays, func(st ledger.TripStay) bool { return stayKeyForStay(st) == key }) {
+		h.renderTripFragment(w, r, id)
+		return
+	}
 
 	st := ledger.TripStay{
 		TripID:   id,

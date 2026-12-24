@@ -679,3 +679,117 @@ func lastRenderedStayRow(t *testing.T, page string) int {
 	}
 	return last
 }
+
+// selectButtons returns each results-table toggle button's full markup, in
+// row order.
+func selectButtons(page string) []string {
+	return regexp.MustCompile(`(?s)<button[^>]*class="select-btn".*?</button>`).FindAllString(page, -1)
+}
+
+// buttonURL returns the URL the button sends for the given htmx attribute.
+func buttonURL(t *testing.T, button, attr string) string {
+	t.Helper()
+	m := regexp.MustCompile(attr + `="([^"]+)"`).FindStringSubmatch(button)
+	if m == nil {
+		t.Fatalf("button has no %s:\n%s", attr, button)
+	}
+	return m[1]
+}
+
+// TestResultToggle_AddThenRemove drives the results-table button the way the
+// browser does: following whatever URL each rendered button offers.
+func TestResultToggle_AddThenRemove(t *testing.T) {
+	ts, store := newLedgerTestServer(t)
+	defer ts.Close()
+	ctx := context.Background()
+
+	addBudgetContract(t, store, 100, time.January)
+	id := createTripViaForm(t, ts.URL, url.Values{
+		"name": {"Toggle trip"}, "from": {"2026-01-05"}, "to": {"2026-01-20"}, "min_nights": {"3"},
+	})
+	tripURL := ts.URL + "/trips/" + strconv.FormatInt(id, 10)
+
+	add := selectButtons(body(t, httpDo(t, http.MethodGet, tripURL)))[0]
+	mustContain(t, add, ">+</button>", `title="Add to trip"`, `aria-label="Add Test Resort STUDIO, `, ` to trip"`)
+	mustNotContain(t, add, "hx-delete", "hx-confirm", "aria-pressed")
+
+	added := body(t, httpDo(t, http.MethodPost, ts.URL+buttonURL(t, add, "hx-post")))
+	remove := selectButtons(added)[0]
+	mustContain(t, remove, ">✓</button>", `title="Remove from trip"`, `aria-label="Remove Test Resort STUDIO, `, ` from trip"`)
+	mustNotContain(t, remove, "hx-post", "hx-confirm", "aria-pressed")
+
+	removed := body(t, httpDo(t, http.MethodDelete, ts.URL+buttonURL(t, remove, "hx-delete")))
+	mustContain(t, selectButtons(removed)[0], ">+</button>")
+
+	stays, err := store.ListStays(ctx, id)
+	if err != nil {
+		t.Fatalf("ListStays: %v", err)
+	}
+	if len(stays) != 0 {
+		t.Errorf("len(stays) = %d, want 0 after toggling off", len(stays))
+	}
+}
+
+// TestAddStay_IsIdempotent proves re-posting an already-collected row (a
+// stale page, a double click) does not create a duplicate stay.
+func TestAddStay_IsIdempotent(t *testing.T) {
+	ts, store := newLedgerTestServer(t)
+	defer ts.Close()
+
+	addBudgetContract(t, store, 100, time.January)
+	id := createTripViaForm(t, ts.URL, url.Values{
+		"name": {"Twice trip"}, "from": {"2026-01-05"}, "to": {"2026-01-20"}, "min_nights": {"3"},
+	})
+
+	for range 2 {
+		resp := httpDo(t, http.MethodPost, stayEndpoint(ts.URL, id, "0"))
+		got := body(t, resp)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("addStay status = %d, want 200, body:\n%s", resp.StatusCode, got)
+		}
+	}
+
+	stays, err := store.ListStays(context.Background(), id)
+	if err != nil {
+		t.Fatalf("ListStays: %v", err)
+	}
+	if len(stays) != 1 {
+		t.Errorf("len(stays) = %d, want 1", len(stays))
+	}
+}
+
+// TestResultToggle_BookedStay proves removing a booked stay from the results
+// table asks first, and that when legacy duplicates match one row the button
+// targets the unbooked one.
+func TestResultToggle_BookedStay(t *testing.T) {
+	ts, store := newLedgerTestServer(t)
+	defer ts.Close()
+	ctx := context.Background()
+
+	contract := addBudgetContract(t, store, 100, time.January)
+	fundContract(t, store, contract, 2026, 100)
+	id := createTripViaForm(t, ts.URL, url.Values{
+		"name": {"Booked toggle"}, "from": {"2026-01-05"}, "to": {"2026-01-20"}, "min_nights": {"3"},
+	})
+	tripURL := ts.URL + "/trips/" + strconv.FormatInt(id, 10)
+
+	body(t, httpDo(t, http.MethodPost, stayEndpoint(ts.URL, id, "0")))
+	booked := body(t, httpDo(t, http.MethodPost, tripURL+"/book"))
+	mustContain(t, selectButtons(booked)[0], ">✓</button>",
+		`hx-confirm="This stay is booked — removing it also deletes its ledger entry. Continue?"`)
+
+	stays, err := store.ListStays(ctx, id)
+	if err != nil || len(stays) != 1 {
+		t.Fatalf("ListStays = %d stays, %v; want 1", len(stays), err)
+	}
+	dup := stays[0]
+	dup.ID, dup.EntryIDs = 0, nil
+	dupID, err := store.AddStay(ctx, dup)
+	if err != nil {
+		t.Fatalf("AddStay duplicate: %v", err)
+	}
+
+	button := selectButtons(body(t, httpDo(t, http.MethodGet, tripURL)))[0]
+	mustContain(t, button, `/stays/`+strconv.FormatInt(dupID, 10)+`"`)
+	mustNotContain(t, button, "hx-confirm")
+}

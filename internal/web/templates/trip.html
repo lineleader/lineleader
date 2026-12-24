@@ -121,6 +121,11 @@
 {{if .HasBookedStays}}<button type="button" class="trip-unbook" hx-post="/trips/{{.ID}}/unbook" hx-target="#trip" hx-swap="outerHTML">Unbook</button>{{end}}
 {{end}}
 
+{{/*
+  Shared by the stays table's Remove button and the results table's ✓ button.
+*/}}
+{{define "confirm_remove_booked"}}This stay is booked — removing it also deletes its ledger entry. Continue?{{end}}
+
 {{define "trip_stays"}}
 <section class="trip-stays">
   <h2>Stays ({{.StaysPoints}} pts{{if .StaysCostLabel}} · {{.StaysCostLabel}}{{end}})</h2>
@@ -160,7 +165,7 @@
                   hx-delete="/trips/{{$.ID}}/stays/{{.ID}}"
                   hx-target="#trip"
                   hx-swap="outerHTML"
-                  hx-confirm="{{if .Booked}}This stay is booked — removing it also deletes its ledger entry. Continue?{{else}}Remove this stay?{{end}}">Remove</button>
+                  hx-confirm="{{if .Booked}}{{template "confirm_remove_booked"}}{{else}}Remove this stay?{{end}}">Remove</button>
         </td>
       </tr>
       {{end}}

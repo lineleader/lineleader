@@ -14,7 +14,7 @@
     <table class="results-table">
       <thead>
         <tr>
-          <th><span class="visually-hidden">Selected</span></th>
+          <th><span class="visually-hidden">In trip</span></th>
           <th>Resort</th>
           <th>Room type</th>
           <th>View</th>
@@ -31,11 +31,18 @@
           <td>
             <button type="button"
                     class="select-btn"
-                    aria-pressed="{{if .Selected}}true{{else}}false{{end}}"
-                    aria-label="Select {{.Resort}} {{.RoomType}}, {{formatDate .CheckIn}} to {{formatDate .CheckOut}}"
+                    {{if .Selected}}
+                    title="Remove from trip"
+                    aria-label="Remove {{.Resort}} {{.RoomType}}, {{formatDate .CheckIn}} to {{formatDate .CheckOut}} from trip"
+                    hx-delete="/trips/{{$.ID}}/stays/{{.StayID}}"
+                    {{if .StayBooked}}hx-confirm="{{template "confirm_remove_booked"}}"{{end}}
+                    {{else}}
+                    title="Add to trip"
+                    aria-label="Add {{.Resort}} {{.RoomType}}, {{formatDate .CheckIn}} to {{formatDate .CheckOut}} to trip"
                     hx-post="/trips/{{$.ID}}/stays/{{.RowIndex}}"
+                    {{end}}
                     hx-target="#trip"
-                    hx-swap="outerHTML">{{if .Selected}}✓{{else}}·{{end}}</button>
+                    hx-swap="outerHTML">{{if .Selected}}✓{{else}}+{{end}}</button>
           </td>
           <td>{{.Resort}}</td>
           <td>{{.RoomType}}</td>

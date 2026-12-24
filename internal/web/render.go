@@ -202,6 +202,12 @@ type resultRow struct {
 	Points   int
 	Selected bool
 
+	// StayID and StayBooked describe the collected stay behind a Selected
+	// row, which the row's button removes; both are zero otherwise. When
+	// several stays match the row, an unbooked one wins.
+	StayID     int64
+	StayBooked bool
+
 	// CostLabel is this stay's priced dollar cost (ledger.FormatUSD), ""
 	// when the trip's tripView.ShowCosts is false or the stay's points
 	// couldn't be priced (ledger.CostBasis.Cost's known=false case, e.g.
@@ -254,7 +260,8 @@ type roomTypeOption struct {
 	Enabled bool
 }
 
-// stayKey is the identity composite used to mark the selected result row. It
+// stayKey is the identity composite used to mark the selected result row and
+// to keep addStay from collecting the same row twice. It
 // includes Points because a real search can return two rows that are
 // otherwise identical (same resort/room type/view/check-in/check-out) but
 // priced at different point costs — without Points here, both rows collide
@@ -578,9 +585,12 @@ func buildTripView(
 		tv.StaysCostLabel = ledger.FormatUSD(staysCost)
 	}
 
-	collected := make(map[string]bool, len(stays))
+	collected := make(map[string]ledger.TripStay, len(stays))
 	for _, st := range stays {
-		collected[stayKeyForStay(st)] = true
+		key := stayKeyForStay(st)
+		if prev, ok := collected[key]; !ok || (prev.Booked() && !st.Booked()) {
+			collected[key] = st
+		}
 	}
 
 	tv.ResultsTotal = len(results)
@@ -605,7 +615,9 @@ func buildTripView(
 			CheckOut: r.CheckOut,
 			Nights:   r.Nights,
 			Points:   r.Points,
-			Selected: collected[stayKey(r)],
+		}
+		if st, ok := collected[stayKey(r)]; ok {
+			row.Selected, row.StayID, row.StayBooked = true, st.ID, st.Booked()
 		}
 		if showCosts {
 			priceRow(&row, basis)
