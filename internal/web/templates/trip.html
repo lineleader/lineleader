@@ -150,7 +150,7 @@
     <tbody>
       {{range .Stays}}
       <tr class="stay-row{{if .PartiallyBooked}} partially-booked{{else if .Booked}} booked{{end}}">
-        <td>{{.Resort}}</td>
+        <td>{{template "resort_cell" .Resort}}</td>
         <td>{{.RoomType}}</td>
         <td>{{viewOrDash .View}}</td>
         <td><time datetime="{{formatDate .CheckIn}}">{{formatDate .CheckIn}}</time></td>

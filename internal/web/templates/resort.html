@@ -1,0 +1,12 @@
+{{/*
+  resort_cell renders a resort name behind its emblem, inside a table cell.
+  The flex box is a wrapper rather than the td itself so the cell keeps table
+  layout. The emblem is decoration: the name beside it says the same thing.
+*/}}
+{{define "resort_cell"}}
+{{- $e := resortEmblem . -}}
+<span class="resort-cell">
+  <span class="resort-emblem{{if lt $e.Hue 0}} resort-emblem-neutral{{end}}"{{if ge $e.Hue 0}} style="--resort-hue: {{$e.Hue}}"{{end}} aria-hidden="true">{{$e.Icon}}</span>
+  <span>{{.}}</span>
+</span>
+{{- end}}

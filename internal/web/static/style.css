@@ -104,6 +104,10 @@
 
   --focus-ring: oklch(72% 0.17 42 / 0.35);
 
+  /* Resort emblem tiles: lightness/chroma here, hue per resort. */
+  --emblem-bg:   92% 0.06;
+  --emblem-edge: 70% 0.12;
+
   /* === Typography === */
   --font: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --fs-xs:  0.85rem;
@@ -179,6 +183,9 @@
     --danger-tint: oklch(31% 0.07 24);
     --danger-ink:  oklch(88% 0.06 25);
 
+    --emblem-bg:   34% 0.07;
+    --emblem-edge: 56% 0.11;
+
     --shadow-sm:    0 1px 3px oklch(0% 0 0 / 0.35);
     --shadow:       0 4px 16px oklch(0% 0 0 / 0.4);
     --shadow-panel: 0 8px 32px oklch(0% 0 0 / 0.5);
@@ -212,6 +219,9 @@ html.theme-dark {
   --danger:      oklch(70% 0.15 24);
   --danger-tint: oklch(31% 0.07 24);
   --danger-ink:  oklch(88% 0.06 25);
+
+  --emblem-bg:   34% 0.07;
+  --emblem-edge: 56% 0.11;
 
   --shadow-sm:    0 1px 3px oklch(0% 0 0 / 0.35);
   --shadow:       0 4px 16px oklch(0% 0 0 / 0.4);
@@ -800,6 +810,24 @@ button:focus-visible {
   color: var(--danger-ink);
   border-color: var(--danger);
 }
+
+/* Resort emblem: a tinted icon tile ahead of the resort name, in both the
+   results and stays tables. */
+.resort-cell { display: flex; align-items: center; gap: 0.5rem; }
+.resort-emblem {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.15rem;
+  line-height: 1;
+  border-radius: 8px;
+  background: oklch(var(--emblem-bg) var(--resort-hue));
+  border: 1px solid oklch(var(--emblem-edge) var(--resort-hue));
+}
+.resort-emblem-neutral { background: var(--surface-2); border-color: var(--border); }
 
 .empty, .err { color: var(--text-mute); padding: 0.6rem 0; }
 .err { color: var(--danger); }

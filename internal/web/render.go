@@ -648,6 +648,7 @@ func toFiltersView(opts dvc.FilterOptionsView, scope filterScope) filtersView {
 // templateFuncs are helpers available inside templates.
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
+		"resortEmblem": resortEmblem,
 		"formatDate": func(t time.Time) string {
 			return t.Format("2006-01-02")
 		},

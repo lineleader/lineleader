@@ -44,7 +44,7 @@
                     hx-target="#trip"
                     hx-swap="outerHTML">{{if .Selected}}✓{{else}}+{{end}}</button>
           </td>
-          <td>{{.Resort}}</td>
+          <td>{{template "resort_cell" .Resort}}</td>
           <td>{{.RoomType}}</td>
           <td>{{viewOrDash .View}}</td>
           <td><time datetime="{{formatDate .CheckIn}}">{{formatDate .CheckIn}}</time></td>
