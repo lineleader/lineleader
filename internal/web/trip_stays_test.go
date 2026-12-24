@@ -793,3 +793,115 @@ func TestResultToggle_BookedStay(t *testing.T) {
 	mustContain(t, button, `/stays/`+strconv.FormatInt(dupID, 10)+`"`)
 	mustNotContain(t, button, "hx-confirm")
 }
+
+// assertCollectedRowSurvives checks a re-rendered page whose single collected
+// stay costs more than what's left: its row must still offer removal, no
+// other row may exceed the remaining budget, and adding another row must
+// persist the stay that row displayed.
+func assertCollectedRowSurvives(t *testing.T, ts *httptest.Server, store *ledger.Store, id int64, page string) {
+	t.Helper()
+	stays, err := store.ListStays(context.Background(), id)
+	if err != nil || len(stays) != 1 {
+		t.Fatalf("ListStays = %d stays, %v; want 1", len(stays), err)
+	}
+	collected := stays[0]
+	remaining := extractRemaining(t, page)
+	if collected.Points <= remaining {
+		t.Fatalf("precondition: stay costs %d, want more than the %d remaining", collected.Points, remaining)
+	}
+
+	buttons, points := selectButtons(page), extractResultPoints(t, page)
+	if len(buttons) != len(points) {
+		t.Fatalf("%d buttons but %d point cells", len(buttons), len(points))
+	}
+	removeURL := `hx-delete="/trips/` + strconv.FormatInt(id, 10) + `/stays/` + strconv.FormatInt(collected.ID, 10) + `"`
+	found, last := 0, -1
+	for i, button := range buttons {
+		if strings.Contains(button, removeURL) {
+			found++
+			continue
+		}
+		last = i
+		if points[i] > remaining {
+			t.Errorf("uncollected row %d costs %d, over the %d remaining", i, points[i], remaining)
+		}
+	}
+	if found != 1 {
+		t.Fatalf("rows offering %s = %d, want 1", removeURL, found)
+	}
+	if last < 0 {
+		t.Fatal("precondition: expected an affordable uncollected row")
+	}
+
+	rendered := renderedResultRow(t, page, last)
+	resp := httpDo(t, http.MethodPost, ts.URL+buttonURL(t, buttons[last], "hx-post"))
+	got := body(t, resp)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("addStay status = %d, want 200, body:\n%s", resp.StatusCode, got)
+	}
+	stays, err = store.ListStays(context.Background(), id)
+	if err != nil || len(stays) != 2 {
+		t.Fatalf("ListStays = %d stays, %v; want 2", len(stays), err)
+	}
+	for _, st := range stays {
+		if st.ID == collected.ID {
+			continue
+		}
+		for _, want := range []string{
+			st.CheckIn.Format("2006-01-02"),
+			st.CheckOut.Format("2006-01-02"),
+			">" + strconv.Itoa(st.Points) + "<",
+		} {
+			if !strings.Contains(rendered, want) {
+				t.Errorf("persisted %q is absent from the row clicked:\n%s\nstay: %+v", want, rendered, st)
+			}
+		}
+	}
+}
+
+// addExpensiveStay collects the first result row costing more than over
+// points and returns the re-rendered page.
+func addExpensiveStay(t *testing.T, ts *httptest.Server, tripURL string, over int) string {
+	t.Helper()
+	page := body(t, httpDo(t, http.MethodGet, tripURL))
+	buttons := selectButtons(page)
+	for i, p := range extractResultPoints(t, page) {
+		if p > over {
+			return body(t, httpDo(t, http.MethodPost, ts.URL+buttonURL(t, buttons[i], "hx-post")))
+		}
+	}
+	t.Fatalf("precondition: no result row over %d points", over)
+	return ""
+}
+
+func TestResults_KeepCollectedStayOverRemainingBudget(t *testing.T) {
+	for _, booked := range []bool{false, true} {
+		t.Run(map[bool]string{false: "unbooked", true: "booked"}[booked], func(t *testing.T) {
+			ts, store := newLedgerTestServer(t)
+			defer ts.Close()
+
+			// Unbooked: a 100-point override. Booked: an override is not
+			// reduced by booking, so spend from the ledger instead — 100
+			// funded plus 50 borrowable is 150.
+			annual, over := 100, 50
+			if booked {
+				annual, over = 50, 80
+			}
+			contract := addBudgetContract(t, store, annual, time.January)
+			fundContract(t, store, contract, 2026, 100)
+			id := createTripViaForm(t, ts.URL, url.Values{
+				"name": {"Splurge trip"}, "from": {"2026-01-05"}, "to": {"2026-01-20"}, "min_nights": {"3"},
+			})
+			tripURL := ts.URL + "/trips/" + strconv.FormatInt(id, 10)
+			if !booked {
+				body(t, postBudgetOverride(t, ts.URL, id, "100"))
+			}
+
+			page := addExpensiveStay(t, ts, tripURL, over)
+			if booked {
+				page = body(t, httpDo(t, http.MethodPost, tripURL+"/book"))
+			}
+			assertCollectedRowSurvives(t, ts, store, id, page)
+		})
+	}
+}

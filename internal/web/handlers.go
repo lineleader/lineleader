@@ -167,8 +167,8 @@ func tripID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 // the trip ROW and the process-wide chart set, never from the request:
 // Search is deterministic given (charts, params) and charts are immutable
 // for the process lifetime, so a later POST /trips/{id}/stays/{row} can
-// reconstruct an identical result set from the same trip row and resolve
-// {row} against it. The Planner got that for free by holding the results in
+// reconstruct an identical result set from the same trip row. {row} indexes
+// into tripResults' filtered view of it, not into this slice. The Planner got that for free by holding the results in
 // memory; now it is an explicit invariant.
 func (h *handlers) searchTrip(t ledger.Trip, budget int) []dvc.StayResult {
 	filters := dvc.EffectiveFilters(h.global.Get(), dvc.FilterMode(t.FilterMode), dvc.FilterSet{
@@ -185,9 +185,27 @@ func (h *handlers) searchTrip(t ledger.Trip, budget int) []dvc.StayResult {
 	})
 }
 
-// buildTripPageView fetches t's stays and budget, runs the search and
-// projects the render-ready tripView for it, with errMsg applied as
-// tv.Err (e.g. from a rejected update-trip submission).
+// tripResults is the row set a trip page offers: every stay affordable within
+// the remaining budget (searchBudgetFor), plus the rows the trip has already
+// collected even when they cost more than that, so their ✓ stays reachable.
+// Order is Search's. Both the page and addStay MUST get rows from here — {row}
+// is an index into this slice.
+func (h *handlers) tripResults(t ledger.Trip, b ledger.TripBudget, stays []ledger.TripStay) []dvc.StayResult {
+	remaining := searchBudgetFor(t, b, stays)
+	searchBudget := remaining
+	collected := make(map[string]bool, len(stays))
+	for _, st := range stays {
+		searchBudget = max(searchBudget, st.Points)
+		collected[stayKeyForStay(st)] = true
+	}
+	return slices.DeleteFunc(h.searchTrip(t, searchBudget), func(r dvc.StayResult) bool {
+		return r.Points > remaining && !collected[stayKey(r)]
+	})
+}
+
+// buildTripPageView fetches t's stays and budget, gets its rows from
+// tripResults and projects the render-ready tripView for it, with errMsg
+// applied as tv.Err (e.g. from a rejected update-trip submission).
 func (h *handlers) buildTripPageView(ctx context.Context, t ledger.Trip, errMsg string) (tripView, error) {
 	stays, err := h.store.ListStays(ctx, t.ID)
 	if err != nil {
@@ -199,7 +217,7 @@ func (h *handlers) buildTripPageView(ctx context.Context, t ledger.Trip, errMsg 
 	}
 	basis, showCosts := h.costBasis(ctx)
 	month := basis.UseYearMonth()
-	results := h.searchTrip(t, searchBudgetFor(t, budget, stays))
+	results := h.tripResults(t, budget, stays)
 
 	// Only worth a query when there's something to preview — an empty or
 	// fully-booked trip renders no funding section regardless (see
@@ -434,13 +452,10 @@ func (h *handlers) addStay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Reconstruct the SAME result set the browser rendered: searchTrip is
-	// deterministic given (charts, params), and every param comes from the
-	// trip row and the process-wide chart set (see searchTrip's doc
-	// comment) — so re-running it here against the same searchBudgetFor
-	// budget yields byte-identical rows in the same order, and {row} can be
+	// Reconstruct the SAME rows the browser rendered: tripResults is
+	// deterministic given (charts, trip row, budget, stays), so {row} can be
 	// resolved against it.
-	results := h.searchTrip(t, searchBudgetFor(t, budget, stays))
+	results := h.tripResults(t, budget, stays)
 
 	row, err := strconv.Atoi(r.PathValue("row"))
 	if err != nil || row < 0 || row >= len(results) {

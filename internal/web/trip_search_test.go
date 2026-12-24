@@ -169,7 +169,7 @@ func TestTripPage_RendersSearchResults(t *testing.T) {
 }
 
 // extractResultPoints pulls the PTS column value out of each results-table
-// row, in document order, by locating each "<td>N</td>" that is the 7th
+// row, in document order, by locating each "<td>N</td>" that is the 8th
 // <td> within a <tr> — brittle, but this package has no HTML parser
 // dependency and the results table's column order is pinned by
 // results.html.
@@ -182,14 +182,13 @@ func extractResultPoints(t *testing.T, html string) []int {
 			continue // not a results row (header row or unrelated <tr>)
 		}
 		tds := strings.Split(row, "<td>")
-		// tds[0] is pre-first-<td> junk (the select button cell uses <td>
-		// too, so column indices below count from tds[1]).
-		// Columns in results.html: [0]=select btn wrapper (no plain <td>
-		// text), RESORT, ROOM TYPE, VIEW, CHECK-IN, CHECK-OUT, NIGHTS, PTS.
-		if len(tds) < 8 {
+		// tds[0] is the text before the first <td>. Columns in results.html
+		// then count from 1: select button, RESORT, ROOM TYPE, VIEW,
+		// CHECK-IN, CHECK-OUT, NIGHTS, PTS.
+		if len(tds) < 9 {
 			continue
 		}
-		ptsCell := tds[7]
+		ptsCell := tds[8]
 		end := strings.Index(ptsCell, "<")
 		if end < 0 {
 			continue

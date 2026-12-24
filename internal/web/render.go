@@ -176,7 +176,7 @@ type tripView struct {
 	// left to spend."
 	Remaining int
 
-	// Results is populated by searchTrip and projected here by
+	// Results is populated by tripResults and projected here by
 	// buildTripView, capped at maxResultRows.
 	Results []resultRow
 
@@ -469,9 +469,9 @@ func effectiveBudget(t ledger.Trip, b ledger.TripBudget) int {
 	return b.Total
 }
 
-// searchBudgetFor is the point budget a trip's search runs against: the
-// effective budget less the points of stays not yet booked. A BOOKED stay's
-// points are already reflected in the ledger's used(UY) and so already
+// searchBudgetFor is the point budget remaining on a trip, which new result
+// rows must fit within (see tripResults): the effective budget less the
+// points of stays not yet booked. A BOOKED stay's points are already reflected in the ledger's used(UY) and so already
 // reduced Budget.Current — subtracting them here too would double-count.
 // Booking therefore must not move this number: the points shift out of the
 // local subtraction and into the ledger's used, leaving the result
