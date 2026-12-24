@@ -656,10 +656,10 @@ button:focus-visible {
 
 /* ---- Funding preview (trip page, nyj.5) ----
    Reuses .budget-breakdown's card chrome; .funding-total/.funding-row are
-   its own rows inside that same card. .funding-short mirrors
-   .span-warning's shape (icon-less here) with the danger tokens instead of
-   accent, since an unfundable trip is a harder stop than a use-year span
-   note. */
+   its own rows inside that same card. .funding-short is colored like
+   .span-warning but with the danger tokens instead of accent, since an
+   unfundable trip is a harder stop than a use-year span note. It stays a
+   plain block: flex would split its text and <time> into columns. */
 .funding-preview .funding-total {
   font-weight: var(--fw-black);
   font-variant-numeric: tabular-nums;
@@ -667,9 +667,6 @@ button:focus-visible {
 }
 .funding-preview .funding-row dt { font-weight: var(--fw-regular); color: var(--text-dim); }
 .funding-preview .funding-short {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
   background: var(--danger-tint);
   color: var(--danger-ink);
   border-left: 3px solid var(--danger);
@@ -679,6 +676,7 @@ button:focus-visible {
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
 }
+.funding-preview .funding-short time { white-space: nowrap; }
 
 .budget-override-form,
 .budget-reset-form {
