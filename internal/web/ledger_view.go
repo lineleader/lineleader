@@ -76,6 +76,11 @@ type ledgerView struct {
 	// since nothing can be priced yet regardless of how many dues years are
 	// on file.
 	Dues []duesRow
+
+	// PublishedColumns and PublishedRows are the Contracts view's
+	// published-dues-by-resort matrix.
+	PublishedColumns []publishedColumn
+	PublishedRows    []publishedRow
 }
 
 // recentActivityLimit caps the Recent Activity list to the newest entries.
@@ -184,8 +189,13 @@ const duesPreviewYears = 3
 // read-only projected rows following it.
 type duesRow struct {
 	UseYear   int
-	RateLabel string
+	RateLabel string // the billed rate
 	Projected bool
+
+	// PublishedLabel and AdjustmentLabel (billed - published) are "—" when
+	// there is no published rate to compare, and on projected rows.
+	PublishedLabel  string
+	AdjustmentLabel string
 }
 
 // duesRows returns every stored dues rate ascending by use year, exactly as
@@ -193,10 +203,16 @@ type duesRow struct {
 // duesPreviewYears projected rows continuing from the last stored year. When
 // dues is empty there is no "last stored year" to project from, so no
 // preview rows are added — an empty dues table, not a fabricated one.
-func duesRows(basis ledger.CostBasis, dues []ledger.DuesRate) []duesRow {
+// published is the home resort's published rate by use year.
+func duesRows(basis ledger.CostBasis, dues []ledger.DuesRate, published map[int]ledger.Micros) []duesRow {
 	rows := make([]duesRow, 0, len(dues)+duesPreviewYears)
 	for _, d := range dues {
-		rows = append(rows, duesRow{UseYear: d.UseYear, RateLabel: ledger.FormatRate(d.Rate), Projected: false})
+		row := duesRow{UseYear: d.UseYear, RateLabel: ledger.FormatRate(d.Rate), PublishedLabel: "—", AdjustmentLabel: "—"}
+		if p, ok := published[d.UseYear]; ok {
+			row.PublishedLabel = ledger.FormatRate(p)
+			row.AdjustmentLabel = signedRate(d.Rate - p)
+		}
+		rows = append(rows, row)
 	}
 	if len(dues) == 0 {
 		return rows
@@ -205,7 +221,7 @@ func duesRows(basis ledger.CostBasis, dues []ledger.DuesRate) []duesRow {
 	for i := 1; i <= duesPreviewYears; i++ {
 		year := lastYear + i
 		rate, _ := basis.DuesFor(year)
-		rows = append(rows, duesRow{UseYear: year, RateLabel: ledger.FormatRate(rate), Projected: true})
+		rows = append(rows, duesRow{UseYear: year, RateLabel: ledger.FormatRate(rate), Projected: true, PublishedLabel: "—", AdjustmentLabel: "—"})
 	}
 	return rows
 }
@@ -250,6 +266,10 @@ func (h *ledgerHandlers) buildLedgerView(ctx context.Context, editID, editContra
 	if err != nil {
 		return ledgerView{}, err
 	}
+	published, err := h.store.ListPublishedDuesRates(ctx)
+	if err != nil {
+		return ledgerView{}, err
+	}
 	total := 0
 	if n := len(entries); n > 0 {
 		total = entries[n-1].RunningBalance
@@ -280,7 +300,9 @@ func (h *ledgerHandlers) buildLedgerView(ctx context.Context, editID, editContra
 		BalanceValueLabel: balanceValueLabel(basis, total),
 		BlendedRateLabel:  ledger.FormatRate(basis.Blended()),
 		ContractRows:      contractRows(contracts),
-		Dues:              duesRows(basis, dues),
+		Dues:              duesRows(basis, dues, homePublishedRates(contracts, published)),
+		PublishedColumns:  publishedColumns,
+		PublishedRows:     publishedRows(published),
 	}, nil
 }
 

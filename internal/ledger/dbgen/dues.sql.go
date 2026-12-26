@@ -18,6 +18,22 @@ func (q *Queries) DeleteDuesRate(ctx context.Context, useYear int32) error {
 	return err
 }
 
+const deletePublishedDuesRate = `-- name: DeletePublishedDuesRate :exec
+DELETE FROM published_dues_rate
+WHERE resort_code = $1 AND subsidized = $2 AND use_year = $3
+`
+
+type DeletePublishedDuesRateParams struct {
+	ResortCode string
+	Subsidized bool
+	UseYear    int32
+}
+
+func (q *Queries) DeletePublishedDuesRate(ctx context.Context, arg DeletePublishedDuesRateParams) error {
+	_, err := q.db.ExecContext(ctx, deletePublishedDuesRate, arg.ResortCode, arg.Subsidized, arg.UseYear)
+	return err
+}
+
 const listDuesRates = `-- name: ListDuesRates :many
 SELECT use_year, rate_micros
 FROM dues_rate
@@ -47,6 +63,41 @@ func (q *Queries) ListDuesRates(ctx context.Context) ([]DuesRate, error) {
 	return items, nil
 }
 
+const listPublishedDuesRates = `-- name: ListPublishedDuesRates :many
+SELECT resort_code, subsidized, use_year, rate_micros, source
+FROM published_dues_rate
+ORDER BY resort_code, subsidized, use_year
+`
+
+func (q *Queries) ListPublishedDuesRates(ctx context.Context) ([]PublishedDuesRate, error) {
+	rows, err := q.db.QueryContext(ctx, listPublishedDuesRates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PublishedDuesRate
+	for rows.Next() {
+		var i PublishedDuesRate
+		if err := rows.Scan(
+			&i.ResortCode,
+			&i.Subsidized,
+			&i.UseYear,
+			&i.RateMicros,
+			&i.Source,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertDuesRate = `-- name: UpsertDuesRate :exec
 INSERT INTO dues_rate (use_year, rate_micros) VALUES ($1, $2)
 ON CONFLICT (use_year) DO UPDATE SET rate_micros = EXCLUDED.rate_micros
@@ -59,5 +110,31 @@ type UpsertDuesRateParams struct {
 
 func (q *Queries) UpsertDuesRate(ctx context.Context, arg UpsertDuesRateParams) error {
 	_, err := q.db.ExecContext(ctx, upsertDuesRate, arg.UseYear, arg.RateMicros)
+	return err
+}
+
+const upsertPublishedDuesRate = `-- name: UpsertPublishedDuesRate :exec
+INSERT INTO published_dues_rate (resort_code, subsidized, use_year, rate_micros, source)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (resort_code, subsidized, use_year)
+DO UPDATE SET rate_micros = EXCLUDED.rate_micros, source = EXCLUDED.source
+`
+
+type UpsertPublishedDuesRateParams struct {
+	ResortCode string
+	Subsidized bool
+	UseYear    int32
+	RateMicros int64
+	Source     string
+}
+
+func (q *Queries) UpsertPublishedDuesRate(ctx context.Context, arg UpsertPublishedDuesRateParams) error {
+	_, err := q.db.ExecContext(ctx, upsertPublishedDuesRate,
+		arg.ResortCode,
+		arg.Subsidized,
+		arg.UseYear,
+		arg.RateMicros,
+		arg.Source,
+	)
 	return err
 }

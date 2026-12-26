@@ -1005,6 +1005,10 @@ button:focus-visible {
 .ledger-body td.cost { text-align: right; }
 .ledger-body tr.projected td { color: var(--text-mute); font-style: italic; }
 .ledger-body tfoot td { font-weight: var(--fw-bold); border-top: 2px solid var(--border); }
+/* The resort matrix is far wider than the page: keep cells on one line so it
+   scrolls inside its section. */
+.ledger-published-dues table { white-space: nowrap; }
+.ledger-published-dues summary { cursor: pointer; }
 .blended-rate { color: var(--text-dim); font-weight: var(--fw-semibold); }
 .cost-footnote { color: var(--text-mute); font-size: var(--fs-xs); }
 .ledger-body .entry-form {

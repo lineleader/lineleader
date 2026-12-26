@@ -99,6 +99,14 @@ type ItineraryItem struct {
 	UpdatedAt     time.Time
 }
 
+type PublishedDuesRate struct {
+	ResortCode string
+	Subsidized bool
+	UseYear    int32
+	RateMicros int64
+	Source     string
+}
+
 type Trip struct {
 	ID               int64
 	Name             string
