@@ -2,9 +2,12 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -382,6 +385,45 @@ func (h *ledgerHandlers) deleteDues(w http.ResponseWriter, r *http.Request) {
 	}
 	h.costs.Invalidate()
 	h.renderBody(r.Context(), w, view, 0, 0, "")
+}
+
+// setPublishedDues handles POST /ledger/published-dues: it upserts one cell of
+// the published-dues matrix, or deletes it when the rate is blank. Published
+// rates never price anything, so the cost cache stays valid.
+func (h *ledgerHandlers) setPublishedDues(w http.ResponseWriter, r *http.Request) {
+	view := viewFromRequest(r)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	errMsg := ""
+	if err := h.savePublishedDues(r); err != nil {
+		errMsg = err.Error()
+	}
+	h.renderBody(r.Context(), w, view, 0, 0, errMsg)
+}
+
+// savePublishedDues applies the published-dues form. Caller holds the lock.
+func (h *ledgerHandlers) savePublishedDues(r *http.Request) error {
+	key := r.FormValue("resort")
+	i := slices.IndexFunc(publishedColumns, func(c publishedColumn) bool { return c.Key == key })
+	if i < 0 {
+		return fmt.Errorf("unknown resort %q", key)
+	}
+	col := publishedColumns[i]
+	year := atoiOr(r.FormValue("year"), 0)
+	if strings.TrimSpace(r.FormValue("rate")) == "" {
+		return h.store.DeletePublishedDuesRate(r.Context(), col.code, col.subsidized, year)
+	}
+	rate, err := ledger.ParseMicros(r.FormValue("rate"))
+	if err != nil {
+		return err
+	}
+	return h.store.UpsertPublishedDuesRate(r.Context(), ledger.PublishedDuesRate{
+		ResortCode: col.code, Subsidized: col.subsidized, UseYear: year, Rate: rate, Source: "manual",
+	})
 }
 
 // distribute handles POST /ledger/distribute.

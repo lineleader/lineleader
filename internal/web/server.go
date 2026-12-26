@@ -141,6 +141,7 @@ func NewServer(opts Options) http.Handler {
 	mux.HandleFunc("DELETE /ledger/contracts/{id}", lh.deleteContract)
 	mux.HandleFunc("POST /ledger/dues", lh.upsertDues)
 	mux.HandleFunc("DELETE /ledger/dues/{year}", lh.deleteDues)
+	mux.HandleFunc("POST /ledger/published-dues", lh.setPublishedDues)
 	mux.HandleFunc("POST /ledger/distribute", lh.distribute)
 
 	// /api/v1/ledger/* — the JSON surface for the dvc CLI (and any other

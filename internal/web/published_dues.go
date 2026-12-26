@@ -1,6 +1,7 @@
 package web
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -73,6 +74,57 @@ func homePublishedRates(contracts []ledger.Contract, published []ledger.Publishe
 		}
 	}
 	return rates
+}
+
+// publishedColumn is one column of the published-dues matrix, and one option
+// of the form that edits it.
+type publishedColumn struct {
+	Key        string // form value: the resort code, plus ":subsidized"
+	Name       string
+	code       string
+	subsidized bool
+}
+
+// publishedColumns is every resort, with the separate subsidized rate of the
+// two that have one following its standard rate.
+var publishedColumns = func() []publishedColumn {
+	var cols []publishedColumn
+	for _, r := range resorts {
+		cols = append(cols, publishedColumn{Key: r.Code, Name: r.Name, code: r.Code})
+		if r.Code == "AULV" || r.Code == "VERO" {
+			cols = append(cols, publishedColumn{Key: r.Code + ":subsidized", Name: r.Name + " (subsidized)", code: r.Code, subsidized: true})
+		}
+	}
+	return cols
+}()
+
+// publishedRow is one year of the matrix; Cells parallels publishedColumns
+// and holds "" where there is no published rate.
+type publishedRow struct {
+	UseYear int
+	Cells   []string
+}
+
+// publishedRows pivots the published rates into years, newest first.
+func publishedRows(published []ledger.PublishedDuesRate) []publishedRow {
+	byYear := map[int][]string{}
+	for _, p := range published {
+		col := slices.IndexFunc(publishedColumns, func(c publishedColumn) bool {
+			return c.code == p.ResortCode && c.subsidized == p.Subsidized
+		})
+		if col < 0 {
+			continue
+		}
+		if byYear[p.UseYear] == nil {
+			byYear[p.UseYear] = make([]string, len(publishedColumns))
+		}
+		byYear[p.UseYear][col] = ledger.FormatRate(p.Rate)
+	}
+	rows := make([]publishedRow, 0, len(byYear))
+	for _, year := range slices.Backward(slices.Sorted(maps.Keys(byYear))) {
+		rows = append(rows, publishedRow{UseYear: year, Cells: byYear[year]})
+	}
+	return rows
 }
 
 // signedRate is ledger.FormatRate with an explicit leading sign.

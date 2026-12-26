@@ -971,7 +971,7 @@ func TestLedgerDeleteContract(t *testing.T) {
 	srv, store := newLedgerTestServer(t)
 	defer srv.Close()
 
-	cid, err := store.AddContract(context.Background(), ledger.Contract{Name: "Old Key", AnnualPoints: 100, UseYearMonth: time.October})
+	cid, err := store.AddContract(context.Background(), ledger.Contract{Name: "Doomed contract", AnnualPoints: 100, UseYearMonth: time.October})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -988,7 +988,7 @@ func TestLedgerDeleteContract(t *testing.T) {
 	if !strings.Contains(out, "Add contract") {
 		t.Errorf("delete contract should swap into the Contracts body; got:\n%s", out)
 	}
-	if strings.Contains(out, "Old Key") {
+	if strings.Contains(out, "Doomed contract") {
 		t.Errorf("response should no longer list deleted contract; got:\n%s", out)
 	}
 

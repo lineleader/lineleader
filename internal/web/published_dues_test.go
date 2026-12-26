@@ -4,7 +4,9 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -139,5 +141,106 @@ func TestLedgerDuesResolvesResortAlias(t *testing.T) {
 	got := rowFor(t, tableRows(t, getContractsPage(t, srv.URL), "ledger-dues"), "2026")
 	if strings.Join(got[1:4], "|") != "$8.0000|+$0.2235|$8.2235" {
 		t.Errorf("2026 = %q", got)
+	}
+}
+
+// matrixCell returns the published-dues matrix cell for a year and column,
+// and whether the year has a row at all.
+func matrixCell(t *testing.T, page, year, column string) (string, bool) {
+	t.Helper()
+	rows := tableRows(t, page, "ledger-published-dues")
+	col := slices.Index(rows[0], column)
+	if col < 0 {
+		t.Fatalf("no column %q in %q", column, rows[0])
+	}
+	for _, r := range rows[1:] {
+		if r[0] == year {
+			return r[col], true
+		}
+	}
+	return "", false
+}
+
+func TestLedgerPublishedDuesMatrix(t *testing.T) {
+	srv, _ := newLedgerTestServer(t)
+	defer srv.Close()
+
+	page := getContractsPage(t, srv.URL)
+	rows := tableRows(t, page, "ledger-published-dues")
+	if got := len(rows[0]); got != 1+19 {
+		t.Errorf("header has %d cells, want year + 19 resorts: %q", got, rows[0])
+	}
+	if rows[1][0] != "2027" || rows[2][0] != "2026" {
+		t.Errorf("years not newest first: %q, %q", rows[1][0], rows[2][0])
+	}
+	for _, tc := range []struct{ year, column, want string }{
+		{"2026", "Grand Floridian", "$8.3142"},
+		{"2026", "Aulani", "$10.9572"},
+		{"2026", "Aulani (subsidized)", "$8.2369"},
+		{"2026", "Vero Beach (subsidized)", "$11.6859"},
+		{"1991", "Grand Floridian", ""}, // a gap stays blank
+	} {
+		if got, ok := matrixCell(t, page, tc.year, tc.column); !ok || got != tc.want {
+			t.Errorf("%s %s = %q (row found %t), want %q", tc.year, tc.column, got, ok, tc.want)
+		}
+	}
+}
+
+func TestLedgerSetPublishedDues(t *testing.T) {
+	srv, store := newLedgerTestServer(t)
+	defer srv.Close()
+
+	post := func(resort, year, rate string) string {
+		t.Helper()
+		resp, err := http.PostForm(srv.URL+"/ledger/published-dues?view=contracts",
+			url.Values{"resort": {resort}, "year": {year}, "rate": {rate}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := body(t, resp)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, body:\n%s", resp.StatusCode, out)
+		}
+		return out
+	}
+	stored := func(year int) []ledger.PublishedDuesRate {
+		t.Helper()
+		all, err := store.ListPublishedDuesRates(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.DeleteFunc(all, func(r ledger.PublishedDuesRate) bool { return r.UseYear != year })
+	}
+
+	out := post("AULV:subsidized", "2030", "9.5")
+	if got, _ := matrixCell(t, out, "2030", "Aulani (subsidized)"); got != "$9.5000" {
+		t.Errorf("cell = %q", got)
+	}
+	want := ledger.PublishedDuesRate{ResortCode: "AULV", Subsidized: true, UseYear: 2030, Rate: 9_500_000, Source: "manual"}
+	if got := stored(2030); len(got) != 1 || got[0] != want {
+		t.Errorf("stored = %+v, want %+v", got, want)
+	}
+
+	// Bad input is reported and stores nothing.
+	for name, form := range map[string][2]string{
+		"unknown resort": {"NOPE", "9"},
+		"zero rate":      {"VGF", "0"},
+		"unparsable":     {"VGF", "abc"},
+	} {
+		if out := post(form[0], "2031", form[1]); !strings.Contains(out, `<p class="err">`) {
+			t.Errorf("%s: no error shown", name)
+		}
+	}
+	if got := stored(2031); len(got) != 0 {
+		t.Errorf("bad input stored %+v", got)
+	}
+
+	// A blank rate clears the cell.
+	out = post("AULV:subsidized", "2030", " ")
+	if _, ok := matrixCell(t, out, "2030", "Aulani (subsidized)"); ok {
+		t.Error("2030 row still shown after clearing its only cell")
+	}
+	if got := stored(2030); len(got) != 0 {
+		t.Errorf("stored after blank = %+v", got)
 	}
 }

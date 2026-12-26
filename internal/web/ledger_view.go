@@ -76,6 +76,11 @@ type ledgerView struct {
 	// since nothing can be priced yet regardless of how many dues years are
 	// on file.
 	Dues []duesRow
+
+	// PublishedColumns and PublishedRows are the Contracts view's
+	// published-dues-by-resort matrix.
+	PublishedColumns []publishedColumn
+	PublishedRows    []publishedRow
 }
 
 // recentActivityLimit caps the Recent Activity list to the newest entries.
@@ -296,6 +301,8 @@ func (h *ledgerHandlers) buildLedgerView(ctx context.Context, editID, editContra
 		BlendedRateLabel:  ledger.FormatRate(basis.Blended()),
 		ContractRows:      contractRows(contracts),
 		Dues:              duesRows(basis, dues, homePublishedRates(contracts, published)),
+		PublishedColumns:  publishedColumns,
+		PublishedRows:     publishedRows(published),
 	}, nil
 }
 
