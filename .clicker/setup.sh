@@ -6,6 +6,9 @@ set -euo pipefail
 # together with `bd migrate schema`.
 BD_VERSION=1.4.0
 
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
 installed=""
 if command -v bd >/dev/null 2>&1; then
   installed=$(bd version | awk 'NR==1 {print $3}')
@@ -28,8 +31,6 @@ if [ "$installed" != "$BD_VERSION" ]; then
   esac
   tarball="beads_${BD_VERSION}_linux_${arch}.tar.gz"
 
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
   curl -fsSL -o "$tmp/$tarball" \
     "https://github.com/gastownhall/beads/releases/download/v${BD_VERSION}/${tarball}"
   echo "$sha  $tmp/$tarball" | sha256sum -c -
@@ -37,5 +38,28 @@ if [ "$installed" != "$BD_VERSION" ]; then
   sudo install -m 0755 "$tmp/bd" /usr/local/bin/bd
 fi
 
+# bd warns on every command unless its directory is private.
+chmod 700 .beads
+
+# Bootstrap rewrites these tracked files, which would block `git pull --rebase`.
+# Restore the ones that have no uncommitted changes now.
+restore=()
+for f in .beads/.gitignore .beads/config.yaml; do
+  if git ls-files --error-unmatch "$f" >/dev/null 2>&1 && git diff --quiet HEAD -- "$f"; then
+    restore+=("$f")
+  fi
+done
+
 # Clones the issue database from origin's refs/dolt/data; a no-op if one exists.
-bd bootstrap --yes
+status=0
+bd bootstrap --yes >"$tmp/bootstrap.log" 2>&1 || status=$?
+
+if [ "${#restore[@]}" -gt 0 ]; then
+  git checkout -q -- "${restore[@]}"
+fi
+
+if [ "$status" -ne 0 ]; then
+  tail -n 20 "$tmp/bootstrap.log" >&2
+  exit "$status"
+fi
+echo "bd: issue database ready"
