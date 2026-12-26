@@ -11,12 +11,12 @@
     {
       "room_type": "ONE-BEDROOM VILLA",
       "view": "",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "TWO-BEDROOM VILLA",
       "view": "",
-      "sleeps": 9
+      "sleeps": 8
     }
   ],
   "seasons": [
@@ -135,6 +135,10 @@
         {
           "start": "2027-03-29",
           "end": "2027-04-30"
+        },
+        {
+          "start": "2027-11-24",
+          "end": "2027-11-26"
         }
       ],
       "sun_thu": [

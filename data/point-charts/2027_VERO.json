@@ -11,7 +11,7 @@
     {
       "room_type": "DELUXE STUDIO",
       "view": "",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "DELUXE INN ROOM",
@@ -29,7 +29,7 @@
       "sleeps": 9
     },
     {
-      "room_type": "THREE-BEDROOM GRAND VILLA",
+      "room_type": "THREE-BEDROOM BEACH COTTAGE",
       "view": "",
       "sleeps": 12
     }

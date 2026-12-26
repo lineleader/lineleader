@@ -6,17 +6,17 @@
     {
       "room_type": "DELUXE STUDIO",
       "view": "R",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "DELUXE STUDIO",
       "view": "P",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "DELUXE STUDIO",
       "view": "TP",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "ONE-BEDROOM VILLA",
@@ -255,6 +255,10 @@
         {
           "start": "2027-03-29",
           "end": "2027-04-30"
+        },
+        {
+          "start": "2027-11-24",
+          "end": "2027-11-26"
         }
       ],
       "sun_thu": [

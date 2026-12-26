@@ -11,22 +11,22 @@
     {
       "room_type": "DELUXE STUDIO",
       "view": "S",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "DELUXE STUDIO",
       "view": "I",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "DELUXE STUDIO",
       "view": "P",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "DELUXE STUDIO",
       "view": "O",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "ONE-BEDROOM VILLA",
@@ -59,14 +59,14 @@
       "sleeps": 9
     },
     {
-      "room_type": "THREE-BEDROOM GRAND VILLA",
+      "room_type": "TWO-BEDROOM VILLA",
       "view": "P",
-      "sleeps": 12
+      "sleeps": 9
     },
     {
-      "room_type": "THREE-BEDROOM GRAND VILLA",
+      "room_type": "TWO-BEDROOM VILLA",
       "view": "O",
-      "sleeps": 12
+      "sleeps": 9
     },
     {
       "room_type": "THREE-BEDROOM GRAND VILLA",
@@ -85,6 +85,18 @@
         {
           "start": "2027-01-03",
           "end": "2027-02-27"
+        },
+        {
+          "start": "2027-09-05",
+          "end": "2027-10-09"
+        },
+        {
+          "start": "2027-11-10",
+          "end": "2027-11-22"
+        },
+        {
+          "start": "2027-11-28",
+          "end": "2027-12-23"
         }
       ],
       "sun_thu": [
@@ -127,6 +139,14 @@
         {
           "start": "2027-04-04",
           "end": "2027-04-28"
+        },
+        {
+          "start": "2027-05-06",
+          "end": "2027-06-27"
+        },
+        {
+          "start": "2027-10-10",
+          "end": "2027-11-09"
         }
       ],
       "sun_thu": [
@@ -173,6 +193,10 @@
         {
           "start": "2027-04-29",
           "end": "2027-05-05"
+        },
+        {
+          "start": "2027-08-09",
+          "end": "2027-09-04"
         }
       ],
       "sun_thu": [
@@ -219,6 +243,18 @@
         {
           "start": "2027-03-19",
           "end": "2027-04-03"
+        },
+        {
+          "start": "2027-06-28",
+          "end": "2027-08-08"
+        },
+        {
+          "start": "2027-11-23",
+          "end": "2027-11-27"
+        },
+        {
+          "start": "2027-12-24",
+          "end": "2027-12-31"
         }
       ],
       "sun_thu": [

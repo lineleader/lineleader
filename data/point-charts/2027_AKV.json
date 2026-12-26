@@ -6,25 +6,25 @@
     {
       "room_type": "DELUXE STUDIO",
       "view": "V",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "DELUXE STUDIO",
       "view": "R",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "DELUXE STUDIO",
       "view": "SV",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "DELUXE STUDIO",
       "view": "C",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
-      "room_type": "DELUXE STUDIO",
+      "room_type": "ONE-BEDROOM VILLA",
       "view": "V",
       "sleeps": 5
     },
@@ -44,9 +44,9 @@
       "sleeps": 5
     },
     {
-      "room_type": "ONE-BEDROOM VILLA",
+      "room_type": "TWO-BEDROOM VILLA",
       "view": "V",
-      "sleeps": 5
+      "sleeps": 9
     },
     {
       "room_type": "TWO-BEDROOM VILLA",
@@ -300,6 +300,10 @@
         {
           "start": "2027-03-29",
           "end": "2027-04-30"
+        },
+        {
+          "start": "2027-11-24",
+          "end": "2027-11-26"
         }
       ],
       "sun_thu": [

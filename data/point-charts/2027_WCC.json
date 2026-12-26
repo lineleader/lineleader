@@ -6,17 +6,17 @@
     {
       "room_type": "DELUXE STUDIO",
       "view": "",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "ONE-BEDROOM VILLA",
       "view": "",
-      "sleeps": 5
+      "sleeps": 4
     },
     {
       "room_type": "TWO-BEDROOM VILLA",
       "view": "",
-      "sleeps": 9
+      "sleeps": 8
     },
     {
       "room_type": "THREE-BEDROOM GRAND VILLA",
@@ -24,9 +24,9 @@
       "sleeps": 12
     },
     {
-      "room_type": "TWO-BEDROOM VILLA",
+      "room_type": "TWO-BEDROOM CABIN",
       "view": "",
-      "sleeps": 9
+      "sleeps": 8
     }
   ],
   "seasons": [
