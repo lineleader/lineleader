@@ -149,6 +149,17 @@ managed from the Contracts view. Years beyond the last stored rate are
 projected forward from the mean year-over-year growth of the stored series,
 and any figure computed from a projected rate is marked with a `*` in the UI.
 
+That table holds the **billed** rate: what you were actually charged, which is
+Disney's published rate plus the prior year's property tax adjustment. Costs
+use the billed rate only. Disney's **published** rate for every resort is
+stored separately, for comparison, and never prices anything. The Contracts
+view shows Published, Adjustment (billed − published) and Billed side by side
+when every contract's home resort is the same recognised resort, and lists
+published rates by resort and year, where they can be edited (a blank rate
+deletes one). Published precision varies: figures are rounded to the cent
+before 2017, for 2027, and for some subsidized rows, and carry four decimals
+otherwise. Years with no published figure are left blank.
+
 `single_use` points are **not separately priced in v1**: they're purchased
 outside the pooled balance and carry no dues, but the ledger is one pooled
 balance with no way to know which stay actually drew them. v1 prices every
