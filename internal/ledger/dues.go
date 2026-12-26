@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/lineleader/lineleader/internal/ledger/dbgen"
 )
@@ -61,4 +62,66 @@ func (s *Store) UpsertDuesRate(ctx context.Context, d DuesRate) error {
 // later restart.
 func (s *Store) DeleteDuesRate(ctx context.Context, useYear int) error {
 	return s.q.DeleteDuesRate(ctx, int32(useYear))
+}
+
+// PublishedDuesRate is the $/pt dues Disney announced for one resort and
+// calendar year. It is reference data only: costs are computed from DuesRate,
+// the rate actually billed.
+type PublishedDuesRate struct {
+	ResortCode string
+	Subsidized bool // the developer-subsidized rate some Aulani/Vero Beach contracts pay
+	UseYear    int
+	Rate       Micros
+	Source     string
+}
+
+// ListPublishedDuesRates returns every published rate ordered by resort code,
+// subsidized (false first), then use year.
+func (s *Store) ListPublishedDuesRates(ctx context.Context) ([]PublishedDuesRate, error) {
+	rows, err := s.q.ListPublishedDuesRates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []PublishedDuesRate
+	for _, row := range rows {
+		out = append(out, PublishedDuesRate{
+			ResortCode: row.ResortCode,
+			Subsidized: row.Subsidized,
+			UseYear:    int(row.UseYear),
+			Rate:       Micros(row.RateMicros),
+			Source:     row.Source,
+		})
+	}
+	return out, nil
+}
+
+// UpsertPublishedDuesRate inserts d, or overwrites the rate and source stored
+// under the same resort, subsidy and year. Validation matches UpsertDuesRate,
+// plus a non-empty resort code.
+func (s *Store) UpsertPublishedDuesRate(ctx context.Context, d PublishedDuesRate) error {
+	if strings.TrimSpace(d.ResortCode) == "" {
+		return fmt.Errorf("UpsertPublishedDuesRate: resort code must not be empty")
+	}
+	if d.Rate <= 0 {
+		return fmt.Errorf("UpsertPublishedDuesRate: rate must be positive, got %v", d.Rate)
+	}
+	if d.UseYear < 1000 || d.UseYear > 9999 {
+		return fmt.Errorf("UpsertPublishedDuesRate: use year %d is not a plausible calendar year", d.UseYear)
+	}
+	return s.q.UpsertPublishedDuesRate(ctx, dbgen.UpsertPublishedDuesRateParams{
+		ResortCode: d.ResortCode,
+		Subsidized: d.Subsidized,
+		UseYear:    int32(d.UseYear),
+		RateMicros: int64(d.Rate),
+		Source:     d.Source,
+	})
+}
+
+// DeletePublishedDuesRate removes the published rate for that key, if any.
+func (s *Store) DeletePublishedDuesRate(ctx context.Context, resortCode string, subsidized bool, useYear int) error {
+	return s.q.DeletePublishedDuesRate(ctx, dbgen.DeletePublishedDuesRateParams{
+		ResortCode: resortCode,
+		Subsidized: subsidized,
+		UseYear:    int32(useYear),
+	})
 }
