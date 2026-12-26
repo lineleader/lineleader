@@ -6,25 +6,61 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // ParsePDF extracts and parses a DVC point chart PDF, returning a ResortChart.
 // Requires pdftotext to be installed.
 func ParsePDF(pdfPath string) (*ResortChart, error) {
-	text, err := extractText(pdfPath)
+	// -fixed keeps header labels horizontally aligned with the data columns
+	// they describe; without it pdftotext squeezes some header lines together.
+	text, err := extractText(pdfPath, "-layout", "-fixed", "3")
 	if err != nil {
 		return nil, err
 	}
-	code := extractResortCode(filepath.Base(pdfPath))
-	return parseLayoutText(text, code)
+	// It also wraps long titles, so the resort name comes from a plain pass.
+	plain, err := extractText(pdfPath, "-layout")
+	if err != nil {
+		return nil, err
+	}
+	chart, err := parseLayoutText(text, extractResortCode(filepath.Base(pdfPath)))
+	if err != nil {
+		return nil, err
+	}
+	chart.ResortName = resortTitle(strings.Split(plain, "\n"))
+	return chart, nil
 }
 
-// extractText runs pdftotext -layout on pdfPath and returns its stdout.
-func extractText(pdfPath string) (string, error) {
-	out, err := exec.Command("pdftotext", "-layout", pdfPath, "-").Output()
+// resortNames maps a chart title to the name the resort is already known by.
+// Stays and the web UI identify a resort by name, so it must not change from
+// one year's chart to the next.
+var resortNames = map[string]string{
+	// Titled without the suffix from 2028.
+	"Disney's Polynesian Villas & Bungalows": "Disney's Polynesian Villas & Bungalows (including the new Island Tower addition)",
+}
+
+// resortTitle returns the resort name from the first non-blank line.
+func resortTitle(lines []string) string {
+	for _, l := range lines {
+		if fields := strings.Fields(l); len(fields) > 0 {
+			title := strings.Join(fields, " ")
+			if name, ok := resortNames[title]; ok {
+				return name
+			}
+			return title
+		}
+	}
+	return ""
+}
+
+// extractText runs pdftotext with args on pdfPath and returns its stdout.
+// Callers must tolerate runs of spaces between words.
+func extractText(pdfPath string, args ...string) (string, error) {
+	out, err := exec.Command("pdftotext", append(args, pdfPath, "-")...).Output()
 	if err != nil {
 		return "", fmt.Errorf("pdftotext: %w", err)
 	}
@@ -65,25 +101,22 @@ func parseIntsAfterKeyword(s, keyword string) []int {
 	return parseInts(s[idx+len(keyword):])
 }
 
-// intPos is an integer value together with the byte offset (in the line) of its
-// first digit — used as a column x-anchor when aligning header labels to data.
-type intPos struct {
-	val int
-	x   int
+// runeCenter returns the horizontal center, in characters, of line[start:end].
+// Characters rather than bytes: data rows contain multi-byte dashes (SUN—THU).
+func runeCenter(line string, start, end int) int {
+	return utf8.RuneCountInString(line[:start]) + utf8.RuneCountInString(line[start:end])/2
 }
 
-// parseIntPositionsAfterKeyword is the positional variant of parseIntsAfterKeyword.
-// It returns each integer with the byte offset of its first digit within s.
-func parseIntPositionsAfterKeyword(s, keyword string) []intPos {
+// parseIntCentersAfterKeyword is the positional variant of parseIntsAfterKeyword:
+// it returns the horizontal center of each integer.
+func parseIntCentersAfterKeyword(s, keyword string) []int {
 	offset := 0
-	idx := strings.Index(strings.ToUpper(s), strings.ToUpper(keyword))
-	if idx >= 0 {
+	if idx := strings.Index(strings.ToUpper(s), strings.ToUpper(keyword)); idx >= 0 {
 		offset = idx + len(keyword)
 	}
-	var out []intPos
+	var out []int
 	for _, m := range regexp.MustCompile(`\d+`).FindAllStringIndex(s[offset:], -1) {
-		n, _ := strconv.Atoi(s[offset+m[0] : offset+m[1]])
-		out = append(out, intPos{val: n, x: offset + m[0]})
+		out = append(out, runeCenter(s, offset+m[0], offset+m[1]))
 	}
 	return out
 }
@@ -101,7 +134,7 @@ var knownRoomTypes = []struct {
 	{"TWO-BEDROOM BEACH COTTAGE", "TWO-BEDROOM BEACH COTTAGE", 12},
 	{"TWO-BEDROOM CABIN", "TWO-BEDROOM CABIN", 8},
 	{"TWO-BEDROOM BUNGALOW", "TWO-BEDROOM BUNGALOW", 8},
-	{"TWO-BEDROOM PENTHOUSE", "TWO-BEDROOM PENTHOUSE VILLA", 8},
+	{"TWO-BEDROOM PENTHOUSE", "PENTHOUSE TWO-BEDROOM VILLA", 8},
 	{"TWO-BEDROOM", "TWO-BEDROOM VILLA", 9},
 	{"ONE-BEDROOM", "ONE-BEDROOM VILLA", 5},
 	{"DELUXE INN ROOM", "DELUXE INN ROOM", 4},
@@ -115,9 +148,10 @@ var knownRoomTypes = []struct {
 	{"CABIN", "CABIN", 6},
 }
 
-// dateRangeRE matches "Month D - Month D" patterns.
+// dateRangeRE matches "Month D - Month D" and single-day "Month D" travel
+// periods. The space before the day is optional ("Apr16").
 var dateRangeRE = regexp.MustCompile(
-	`(?i)(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\s+(\d{1,2})\s*-\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\s+(\d{1,2})`,
+	`(?i)\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\b\s*(\d{1,2})\b(?:\s*-\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\s*(\d{1,2})\b)?`,
 )
 
 var monthMap = map[string]time.Month{
@@ -135,7 +169,10 @@ func parseDateRangesFromLine(line string, year int) []DateRange {
 	var result []DateRange
 	for _, m := range matches {
 		start := time.Date(year, parseMonth(m[1]), mustAtoi(m[2]), 0, 0, 0, 0, time.UTC)
-		end := time.Date(year, parseMonth(m[3]), mustAtoi(m[4]), 0, 0, 0, 0, time.UTC)
+		end := start
+		if m[3] != "" {
+			end = time.Date(year, parseMonth(m[3]), mustAtoi(m[4]), 0, 0, 0, 0, time.UTC)
+		}
 		result = append(result, DateRange{
 			Start: start.Format("2006-01-02"),
 			End:   end.Format("2006-01-02"),
@@ -153,63 +190,157 @@ var viewCodeRE = regexp.MustCompile(`\b(TP|SV|PM|R|P|S|V|C|I|O)\b|B/P`)
 // legendCodeRE matches a line that starts with a view code definition: "CODE - description"
 var legendCodeRE = regexp.MustCompile(`^\s*[A-Z]{1,3}(?:/[A-Z]{1,2})?\s*-\s*\S`)
 
-// cellRE matches a "cell" on a layout line — a run of non-space tokens joined by single
-// spaces. Two-or-more spaces break cells. E.g. "DELUXE STUDIO   ONE-BEDROOM" → two cells.
-var cellRE = regexp.MustCompile(`\S+(?: \S+)*`)
+// sleepsRE captures N in "(Sleeps up to N)" and in Animal Kingdom's
+// "(All sleep up to 4, most sleep up to 5)".
+var sleepsRE = regexp.MustCompile(`(?i)sleeps?\s+up\s+to\s+(\d+)\s*\)`)
 
-// sleepsRE captures N in "(Sleeps up to N)".
-var sleepsRE = regexp.MustCompile(`\(Sleeps up to (\d+)\)`)
+// qualifierRE matches header words that turn a base room type on the NIGHTS
+// line into a more specific variant.
+var qualifierRE = regexp.MustCompile(`(?i)\b(BUNGALOW|PENTHOUSE|CABIN|BEACH\s+COTTAGE|TREEHOUSE|tower\s+inventory)\b`)
 
-// cell is a non-empty text fragment on a header line with byte offsets in that line.
-type cell struct {
-	text  string
-	start int // inclusive
-	end   int // exclusive
+// gardenPrefix is a group heading that spans several room types, which are
+// named on a lower header line.
+const gardenPrefix = "GARDEN ROOM"
+
+// label is a piece of header text and its horizontal center in characters.
+type label struct {
+	name   string
+	sleeps int
+	x      int
 }
 
-func (c cell) center() int { return (c.start + c.end) / 2 }
-
-// parseCells splits line into cells separated by 2+ spaces.
-func parseCells(line string) []cell {
-	var out []cell
-	for _, m := range cellRE.FindAllStringIndex(line, -1) {
-		out = append(out, cell{text: line[m[0]:m[1]], start: m[0], end: m[1]})
+// phraseRE compiles a case-insensitive pattern for phrase that allows any amount
+// of space between its words.
+func phraseRE(phrase string) *regexp.Regexp {
+	words := strings.Fields(phrase)
+	for i, w := range words {
+		words[i] = regexp.QuoteMeta(w)
 	}
+	return regexp.MustCompile(`(?i)` + strings.Join(words, `\s+`))
+}
+
+// matchRoomType returns the first known room type (longest keywords first)
+// whose keyword appears in text.
+func matchRoomType(text string) (name string, sleeps int, found bool) {
+	upper := strings.ToUpper(strings.Join(strings.Fields(text), " "))
+	for _, rt := range knownRoomTypes {
+		if strings.Contains(upper, rt.keyword) {
+			return rt.name, rt.sleeps, true
+		}
+	}
+	return "", 0, false
+}
+
+// findRoomLabels returns every known room type named on line, left to right.
+func findRoomLabels(line string) []label {
+	var out []label
+	taken := make([]bool, len(line))
+	for _, rt := range knownRoomTypes {
+		for _, m := range phraseRE(rt.keyword).FindAllStringIndex(line, -1) {
+			if taken[m[0]] || taken[m[1]-1] {
+				continue
+			}
+			for i := m[0]; i < m[1]; i++ {
+				taken[i] = true
+			}
+			out = append(out, label{name: rt.name, sleeps: rt.sleeps, x: runeCenter(line, m[0], m[1])})
+		}
+	}
+	slices.SortFunc(out, func(a, b label) int { return a.x - b.x })
 	return out
 }
 
-// sleepsInCell returns N if the cell is a "(Sleeps up to N)" annotation, else 0.
-func sleepsInCell(c cell) int {
-	if m := sleepsRE.FindStringSubmatch(c.text); m != nil {
-		n, _ := strconv.Atoi(m[1])
-		return n
+// roomLabels returns one label per column group, left to right.
+func roomLabels(headerLines []string, nightsIdx int) []label {
+	nights := headerLines[nightsIdx]
+	labels := findRoomLabels(nights)
+	m := phraseRE(gardenPrefix).FindStringIndex(nights)
+	if m == nil {
+		return labels
 	}
-	return 0
-}
-
-// matchRoomType scans text (upper-cased) for known room-type keywords in declared order
-// (longest first wins). Returns (canonical name, sleeps, matched keyword, found).
-func matchRoomType(text string) (string, int, string, bool) {
-	upper := strings.ToUpper(text)
-	for _, rt := range knownRoomTypes {
-		if strings.Contains(upper, rt.keyword) {
-			return rt.name, rt.sleeps, rt.keyword, true
+	// Expand the prefix into the room types listed beneath it, i.e. those
+	// right of the midpoint between the prefix and the preceding group.
+	left := 0
+	if len(labels) > 0 {
+		left = (labels[len(labels)-1].x + runeCenter(nights, m[0], m[1])) / 2
+	}
+	var subs []label
+	for _, line := range headerLines[nightsIdx+1:] {
+		for _, sub := range findRoomLabels(line) {
+			if sub.x <= left {
+				continue
+			}
+			if name, sleeps, ok := matchRoomType(gardenPrefix + " " + sub.name); ok {
+				sub.name, sub.sleeps = name, sleeps
+			}
+			subs = append(subs, sub)
 		}
 	}
-	return "", 0, "", false
+	slices.SortFunc(subs, func(a, b label) int { return a.x - b.x })
+	return append(labels, subs...)
 }
 
-// hasDuplicateKeyword reports whether any known room-type keyword appears 2+ times in text —
-// e.g. SSR's "THREE-BEDROOM THREE-BEDROOM" NIGHTS-line cell where the second occurrence
-// denotes a distinct room variant (TREEHOUSE VILLA) disambiguated on a later header line.
-func hasDuplicateKeyword(text string) bool {
-	upper := strings.ToUpper(text)
-	for _, rt := range knownRoomTypes {
-		if strings.Count(upper, rt.keyword) >= 2 {
-			return true
+// applySleeps takes occupancy from the "(Sleeps up to N)" annotations. When
+// there is exactly one per group, they are also better-centered anchors than
+// the NIGHTS labels.
+func applySleeps(labels []label, headerLines []string) {
+	var notes []label
+	for _, line := range headerLines {
+		for _, m := range sleepsRE.FindAllStringSubmatchIndex(line, -1) {
+			// Center on the whole parenthesised note, not just the matched tail.
+			start := strings.LastIndex(line[:m[0]], "(")
+			if start < 0 {
+				start = m[0]
+			}
+			n := mustAtoi(line[m[2]:m[3]])
+			notes = append(notes, label{sleeps: n, x: runeCenter(line, start, m[1])})
 		}
 	}
-	return false
+	slices.SortFunc(notes, func(a, b label) int { return a.x - b.x })
+	if len(notes) == len(labels) {
+		for i := range labels {
+			labels[i].x, labels[i].sleeps = notes[i].x, notes[i].sleeps
+		}
+		return
+	}
+	for _, n := range notes {
+		labels[nearest(labels, n.x, func(l label) int { return l.x })].sleeps = n.sleeps
+	}
+}
+
+// applyQualifiers renames groups that have a variant word under their label.
+func applyQualifiers(labels []label, headerLines []string) {
+	tower := make([]bool, len(labels))
+	for _, line := range headerLines {
+		for _, m := range qualifierRE.FindAllStringIndex(line, -1) {
+			word := strings.ToUpper(strings.Join(strings.Fields(line[m[0]:m[1]]), " "))
+			i := nearest(labels, runeCenter(line, m[0], m[1]), func(l label) int { return l.x })
+			if word == "TOWER INVENTORY" {
+				tower[i] = true
+				continue
+			}
+			base := strings.TrimSuffix(strings.TrimSuffix(labels[i].name, " GRAND VILLA"), " VILLA")
+			if name, _, ok := matchRoomType(base + " " + word); ok {
+				labels[i].name = name
+			}
+		}
+	}
+	for i := range labels {
+		if tower[i] {
+			labels[i].name = "TOWER " + labels[i].name
+		}
+	}
+}
+
+// nearest returns the index of the item whose position is closest to x.
+func nearest[T any](items []T, x int, pos func(T) int) int {
+	best := 0
+	for i := range items {
+		if absInt(pos(items[i])-x) < absInt(pos(items[best])-x) {
+			best = i
+		}
+	}
+	return best
 }
 
 func absInt(x int) int {
@@ -219,257 +350,129 @@ func absInt(x int) int {
 	return x
 }
 
-// parseColumns extracts []Column anchored on the first data row's integer x-positions.
-// The data row defines the ground-truth column count and positions; header lines above
-// it (the block preceding TRAVEL PERIODS) are walked to determine each column's room
-// type, view, and sleeps.
+// columnViews assigns each view code in the header to the data column beneath it.
+// Columns without a code get "".
+func columnViews(headerLines []string, dataCols []int) []string {
+	codeLine := ""
+	best := 1
+	for _, line := range headerLines {
+		if n := len(viewCodeRE.FindAllString(line, -1)); n > best {
+			best, codeLine = n, line
+		}
+	}
+	legendEnd := 0
+	if m := legendCodeRE.FindStringIndex(codeLine); m != nil {
+		legendEnd = m[1]
+	}
+	views := make([]string, len(dataCols))
+	for _, m := range viewCodeRE.FindAllStringIndex(codeLine, -1) {
+		if m[0] < legendEnd {
+			continue
+		}
+		i := nearest(dataCols, runeCenter(codeLine, m[0], m[1]), func(x int) int { return x })
+		views[i] = codeLine[m[0]:m[1]]
+	}
+	return views
+}
+
+// validGroup reports whether columns with these views can share a room type:
+// either a lone column, or columns that all have distinct view codes. A run of
+// columns with no views at all never occurs.
+func validGroup(views []string) bool {
+	if len(views) == 1 {
+		return true
+	}
+	seen := map[string]bool{}
+	for _, v := range views {
+		if v == "" || seen[v] {
+			return false
+		}
+		seen[v] = true
+	}
+	return true
+}
+
+// groupColumns splits the data columns into one contiguous run per label,
+// choosing the split whose run centers lie closest to the label centers.
+// It returns the column count of each group.
+func groupColumns(labels []label, dataCols []int, views []string) ([]int, error) {
+	n, m := len(dataCols), len(labels)
+	cost := make([][]float64, m+1) // cost[g][c]: first g groups cover first c columns
+	from := make([][]int, m+1)
+	for g := range cost {
+		cost[g] = make([]float64, n+1)
+		from[g] = make([]int, n+1)
+		for c := range cost[g] {
+			cost[g][c] = math.Inf(1)
+		}
+	}
+	cost[0][0] = 0
+	for g := 1; g <= m; g++ {
+		for end := g; end <= n; end++ {
+			sum := 0
+			for start := end - 1; start >= g-1; start-- {
+				sum += dataCols[start]
+				if !validGroup(views[start:end]) {
+					continue
+				}
+				d := float64(sum)/float64(end-start) - float64(labels[g-1].x)
+				if c := cost[g-1][start] + d*d; c < cost[g][end] {
+					cost[g][end], from[g][end] = c, start
+				}
+			}
+		}
+	}
+	if math.IsInf(cost[m][n], 1) {
+		return nil, fmt.Errorf("cannot split %d data columns into %d room types", n, m)
+	}
+	sizes := make([]int, m)
+	for g, end := m, n; g > 0; g-- {
+		sizes[g-1] = end - from[g][end]
+		end = from[g][end]
+	}
+	return sizes, nil
+}
+
+// parseColumns extracts []Column anchored on the first data row's integer
+// positions. The data row defines the column count; the header lines above it
+// (the block preceding TRAVEL PERIODS) supply each column's room type, view,
+// and sleeps.
 func parseColumns(headerLines []string, firstDataLine string) ([]Column, error) {
-	// 1. Column anchors from the first data row.
 	keyword := "THU"
 	if !strings.Contains(strings.ToUpper(firstDataLine), "THU") {
 		keyword = "SAT"
 	}
-	dataCols := parseIntPositionsAfterKeyword(firstDataLine, keyword)
+	dataCols := parseIntCentersAfterKeyword(firstDataLine, keyword)
 	if len(dataCols) == 0 {
 		return nil, fmt.Errorf("no integer columns in data row")
 	}
 
-	// 2. Find NIGHTS header line and its group cells (column-group labels).
-	nightsIdx := -1
-	for i, hl := range headerLines {
-		if strings.Contains(strings.ToUpper(hl), "NIGHTS") {
-			nightsIdx = i
-			break
-		}
-	}
+	nightsIdx := slices.IndexFunc(headerLines, func(l string) bool {
+		return strings.Contains(strings.ToUpper(l), "NIGHTS")
+	})
 	if nightsIdx < 0 {
 		return nil, fmt.Errorf("could not find NIGHTS header line")
 	}
-	nightsLine := headerLines[nightsIdx]
-	firstDataX := dataCols[0].x
-	var groupCells []cell
-	for _, c := range parseCells(nightsLine) {
-		// Skip cells fully left of the data-column region (row labels like "NIGHTS").
-		if c.end+5 < firstDataX {
-			continue
-		}
-		if strings.TrimSpace(strings.ToUpper(c.text)) == "NIGHTS" {
-			continue
-		}
-		groupCells = append(groupCells, c)
-	}
-	if len(groupCells) == 0 {
+	labels := roomLabels(headerLines, nightsIdx)
+	if len(labels) == 0 {
 		return nil, fmt.Errorf("no column groups on NIGHTS line")
 	}
+	applySleeps(labels, headerLines[nightsIdx+1:])
+	applyQualifiers(labels, headerLines[nightsIdx+1:])
 
-	// 3. Group horizontal spans. Matched NIGHTS labels (e.g. "DELUXE STUDIO") are
-	//    left-aligned over their column group, so next-cell.start is the correct
-	//    boundary. Unmatched group headers (e.g. VDH "GARDEN ROOM") span multiple
-	//    sub-columns and are center-aligned, so their boundary is the midpoint of
-	//    the whitespace gap with the previous cell (biased right by 1 so a column
-	//    landing exactly on the midpoint falls in the left group).
-	type groupRange struct {
-		start, end int // end is exclusive
+	views := columnViews(headerLines, dataCols)
+	sizes, err := groupColumns(labels, dataCols, views)
+	if err != nil {
+		return nil, err
 	}
-	matchedCell := make([]bool, len(groupCells))
-	for i, gc := range groupCells {
-		_, _, _, matchedCell[i] = matchRoomType(gc.text)
-	}
-	boundaryAt := func(prev, next cell, nextMatched bool) int {
-		if nextMatched {
-			return next.start
-		}
-		return (prev.end + next.start + 1) / 2
-	}
-	ranges := make([]groupRange, len(groupCells))
-	for i := range groupCells {
-		gr := groupRange{start: math.MinInt32 / 2, end: math.MaxInt32 / 2}
-		if i > 0 {
-			gr.start = boundaryAt(groupCells[i-1], groupCells[i], matchedCell[i])
-		}
-		if i < len(groupCells)-1 {
-			gr.end = boundaryAt(groupCells[i], groupCells[i+1], matchedCell[i+1])
-		}
-		ranges[i] = gr
-	}
-
-	// 4. View codes and their x positions (excluding the legend prefix).
-	codeLine := ""
-	bestCount := 1
-	for _, line := range headerLines {
-		n := len(viewCodeRE.FindAllString(line, -1))
-		if n > bestCount {
-			bestCount = n
-			codeLine = line
-		}
-	}
-	type viewCode struct {
-		text string
-		x    int
-	}
-	var codes []viewCode
-	if codeLine != "" {
-		legendEnd := 0
-		for _, m := range legendCodeRE.FindAllStringIndex(codeLine, -1) {
-			if m[1] > legendEnd {
-				legendEnd = m[1]
-			}
-		}
-		for _, pos := range viewCodeRE.FindAllStringIndex(codeLine, -1) {
-			if pos[0] >= legendEnd {
-				codes = append(codes, viewCode{text: codeLine[pos[0]:pos[1]], x: pos[0]})
-			}
-		}
-	}
-
-	// Helper: closest "(Sleeps up to N)" annotation to x within range (returns 0 if none).
-	findSleepsNear := func(x int, gr groupRange) int {
-		bestN, bestD := 0, math.MaxInt32
-		for _, hl := range headerLines {
-			for _, c := range parseCells(hl) {
-				n := sleepsInCell(c)
-				if n == 0 {
-					continue
-				}
-				if c.center() < gr.start || c.center() >= gr.end {
-					continue
-				}
-				d := absInt(x - c.center())
-				if d < bestD {
-					bestD, bestN = d, n
-				}
-			}
-		}
-		return bestN
-	}
-
-	// 5. Build the column list group-by-group.
 	var columns []Column
-	for gi, gc := range groupCells {
-		gr := ranges[gi]
-		var colsInGroup []intPos
-		for _, dp := range dataCols {
-			if dp.x >= gr.start && dp.x < gr.end {
-				colsInGroup = append(colsInGroup, dp)
-			}
-		}
-		if len(colsInGroup) == 0 {
-			continue
-		}
-		var codesInGroup []viewCode
-		for _, vc := range codes {
-			if vc.x >= gr.start && vc.x < gr.end {
-				codesInGroup = append(codesInGroup, vc)
-			}
-		}
-
-		baseName, baseSleeps, baseKeyword, matched := matchRoomType(gc.text)
-
-		if !matched {
-			// Group-prefix case (e.g. VDH "GARDEN ROOM"): find sub-room-type cells on
-			// subsequent header lines within this group's span and combine.
-			prefix := strings.TrimSpace(gc.text)
-			var subCells []cell
-			for li, hl := range headerLines {
-				if li == nightsIdx {
-					continue
-				}
-				for _, c := range parseCells(hl) {
-					if c.center() < gr.start || c.center() >= gr.end {
-						continue
-					}
-					if sleepsInCell(c) > 0 {
-						continue
-					}
-					if _, _, _, ok := matchRoomType(c.text); ok {
-						subCells = append(subCells, c)
-					}
-				}
-			}
-			for _, dp := range colsInGroup {
-				if len(subCells) == 0 {
-					columns = append(columns, Column{RoomType: prefix, View: "", Sleeps: 0})
-					continue
-				}
-				best := subCells[0]
-				bestD := absInt(dp.x - best.center())
-				for _, sc := range subCells[1:] {
-					if d := absInt(dp.x - sc.center()); d < bestD {
-						best, bestD = sc, d
-					}
-				}
-				subName, subSleeps, _, _ := matchRoomType(best.text)
-				combined := prefix + " " + subName
-				if cName, cSleeps, _, ok := matchRoomType(combined); ok {
-					combined, subSleeps = cName, cSleeps
-				}
-				if n := findSleepsNear(dp.x, gr); n > 0 {
-					subSleeps = n
-				}
-				columns = append(columns, Column{RoomType: combined, View: "", Sleeps: subSleeps})
-			}
-			continue
-		}
-
-		if hasDuplicateKeyword(gc.text) && len(colsInGroup) > len(codesInGroup) {
-			// Duplicate-keyword case (e.g. SSR "THREE-BEDROOM THREE-BEDROOM"): the
-			// view-code columns use the default variant; remaining no-view columns use
-			// an alternate variant. The distinguishing token (e.g. "TREEHOUSE") lives
-			// in a sub-cell on a later header line — combine it with the base keyword
-			// and re-match to find the compound known room type.
-			altName, altSleeps := "", baseSleeps
-			for li, hl := range headerLines {
-				if li == nightsIdx {
-					continue
-				}
-				for _, c := range parseCells(hl) {
-					if c.center() < gr.start || c.center() >= gr.end {
-						continue
-					}
-					if sleepsInCell(c) > 0 {
-						continue
-					}
-					for _, word := range strings.Fields(c.text) {
-						n, s, _, ok := matchRoomType(baseKeyword + " " + word)
-						if ok && n != baseName {
-							altName, altSleeps = n, s
-							break
-						}
-					}
-					if altName != "" {
-						break
-					}
-				}
-				if altName != "" {
-					break
-				}
-			}
-			for i, dp := range colsInGroup {
-				name, sleeps, view := baseName, baseSleeps, ""
-				if i < len(codesInGroup) {
-					view = codesInGroup[i].text
-				} else if altName != "" {
-					name, sleeps = altName, altSleeps
-				}
-				if n := findSleepsNear(dp.x, gr); n > 0 {
-					sleeps = n
-				}
-				columns = append(columns, Column{RoomType: name, View: view, Sleeps: sleeps})
-			}
-			continue
-		}
-
-		// Standard case: 1:1 mapping of data cols to view codes (or no-view if none).
-		for i, dp := range colsInGroup {
-			view := ""
-			if i < len(codesInGroup) {
-				view = codesInGroup[i].text
-			}
-			sleeps := baseSleeps
-			if n := findSleepsNear(dp.x, gr); n > 0 {
-				sleeps = n
-			}
-			columns = append(columns, Column{RoomType: baseName, View: view, Sleeps: sleeps})
+	for g, size := range sizes {
+		for range size {
+			columns = append(columns, Column{
+				RoomType: labels[g].name,
+				View:     views[len(columns)],
+				Sleeps:   labels[g].sleeps,
+			})
 		}
 	}
 	return columns, nil
@@ -495,6 +498,8 @@ func (p *pendingSeason) reset() {
 	p.friSat = nil
 }
 
+var travelPeriodsRE = regexp.MustCompile(`TRAVEL\s+PERIODS`)
+
 // parseLayoutText parses the pdftotext -layout output into a ResortChart.
 func parseLayoutText(text string, resortCode string) (*ResortChart, error) {
 	lines := strings.Split(text, "\n")
@@ -502,16 +507,8 @@ func parseLayoutText(text string, resortCode string) (*ResortChart, error) {
 		return nil, fmt.Errorf("empty PDF text")
 	}
 
-	resortName := ""
-	for _, l := range lines {
-		if s := strings.TrimSpace(l); s != "" {
-			resortName = s
-			break
-		}
-	}
-
 	year := 0
-	yearRE := regexp.MustCompile(`(\d{4})\s+VACATION POINTS PER NIGHT`)
+	yearRE := regexp.MustCompile(`(\d{4})\s+VACATION\s+POINTS\s+PER\s+NIGHT`)
 	for _, l := range lines {
 		if m := yearRE.FindStringSubmatch(l); m != nil {
 			year, _ = strconv.Atoi(m[1])
@@ -526,7 +523,7 @@ func parseLayoutText(text string, resortCode string) (*ResortChart, error) {
 	splitIdx := -1
 	firstSunThuIdx := -1
 	for i, l := range lines {
-		if strings.Contains(l, "TRAVEL PERIODS") && splitIdx < 0 {
+		if travelPeriodsRE.MatchString(l) && splitIdx < 0 {
 			splitIdx = i
 		}
 		if firstSunThuIdx < 0 && strings.Contains(l, "SUN") && strings.Contains(l, "THU") {
@@ -564,7 +561,7 @@ func parseLayoutText(text string, resortCode string) (*ResortChart, error) {
 	}
 
 	return &ResortChart{
-		ResortName: resortName,
+		ResortName: resortTitle(lines),
 		ResortCode: resortCode,
 		Year:       year,
 		Columns:    columns,
@@ -576,8 +573,12 @@ func parseLayoutText(text string, resortCode string) (*ResortChart, error) {
 func parseSeasons(dataLines []string, year int) ([]Season, error) {
 	var seasons []Season
 	var pending pendingSeason
+	// The WEEKLY row is the last rate row of a block, but travel periods can
+	// continue below it; the block ends at the next blank line.
+	sawWeekly := false
 
 	flush := func() {
+		sawWeekly = false
 		if pending.complete() {
 			seasons = append(seasons, pending.toSeason())
 		}
@@ -595,6 +596,11 @@ func parseSeasons(dataLines []string, year int) ([]Season, error) {
 
 		dates := parseDateRangesFromLine(line, year)
 
+		if sawWeekly && strings.TrimSpace(line) == "" {
+			flush()
+			continue
+		}
+
 		switch {
 		case isSunThu:
 			flush()
@@ -611,7 +617,7 @@ func parseSeasons(dataLines []string, year int) ([]Season, error) {
 			pending.dates = append(pending.dates, dates...)
 		case isWeekly:
 			pending.dates = append(pending.dates, dates...)
-			flush()
+			sawWeekly = true
 		case len(dates) > 0:
 			pending.dates = append(pending.dates, dates...)
 		}
