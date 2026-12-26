@@ -150,8 +150,8 @@ projected forward from the mean year-over-year growth of the stored series,
 and any figure computed from a projected rate is marked with a `*` in the UI.
 
 That table holds the **billed** rate: what you were actually charged, which is
-Disney's published rate plus the prior year's property tax adjustment. Costs
-use the billed rate only. Disney's **published** rate for every resort is
+Disney's published rate plus any adjustments on the statement (property tax
+true-ups, credits). Costs use the billed rate only. Disney's **published** rate for every resort is
 stored separately, for comparison, and never prices anything. The Contracts
 view shows Published, Adjustment (billed − published) and Billed side by side
 when every contract's home resort is the same recognised resort, and lists

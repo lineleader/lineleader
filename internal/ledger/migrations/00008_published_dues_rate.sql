@@ -4,8 +4,8 @@
 -- published_dues_rate is the $/pt annual dues Disney announces for each
 -- resort and calendar year, before any per-owner billing adjustment. It is
 -- reference data for comparison and analysis; nothing is priced from it.
--- What the owner was actually billed (published rate plus the prior year's
--- property tax true-up) stays in dues_rate, which is what stay costs use.
+-- What the owner was actually billed (published rate plus any property tax
+-- true-ups and credits) stays in dues_rate, which is what stay costs use.
 --
 -- resort_code matches the point charts' resort_code (data/point-charts).
 -- subsidized marks the separate developer-subsidized rate that some early
