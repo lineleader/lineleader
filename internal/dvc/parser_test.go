@@ -1,6 +1,7 @@
 package dvc
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -264,6 +265,33 @@ func TestParseLayoutText_BCVNoViewCodes(t *testing.T) {
 	if chart.Seasons[0].SunThu[0] != 14 || chart.Seasons[0].FriSat[0] != 15 {
 		t.Errorf("Season[0] SunThu[0]=%d FriSat[0]=%d, want 14/15",
 			chart.Seasons[0].SunThu[0], chart.Seasons[0].FriSat[0])
+	}
+}
+
+// veroLayout has no view codes: two columns of one room type are told apart by
+// views spelled out in the header.
+const veroLayout = `Disney's Vero Beach Resort
+2027 VACATION POINTS PER NIGHT
+                  NIGHTS        DELUXE INN ROOM        DELUXE STUDIO       DELUXE INN ROOM
+                                  STANDARD VIEW        (Sleeps up to 4)        OCEAN VIEW
+                                (Sleeps up to 4)                             (Sleeps up to 4)
+TRAVEL PERIODS
+                SUN—THU                10                     12                    14
+                FRI—SAT                16                     17                    17
+Sept 1 - Nov 23
+`
+
+func TestParseLayoutText_SpelledOutViews(t *testing.T) {
+	chart, err := parseLayoutText(veroLayout, "VERO")
+	if err != nil {
+		t.Fatalf("parseLayoutText error: %v", err)
+	}
+	var views []string
+	for _, c := range chart.Columns {
+		views = append(views, c.View)
+	}
+	if want := []string{"S", "", "O"}; !slices.Equal(views, want) {
+		t.Errorf("views = %q, want %q", views, want)
 	}
 }
 

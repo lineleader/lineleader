@@ -190,6 +190,14 @@ var viewCodeRE = regexp.MustCompile(`\b(TP|SV|PM|R|P|S|V|C|I|O)\b|B/P`)
 // legendCodeRE matches a line that starts with a view code definition: "CODE - description"
 var legendCodeRE = regexp.MustCompile(`^\s*[A-Z]{1,3}(?:/[A-Z]{1,2})?\s*-\s*\S`)
 
+// namedViewRE matches a view spelled out above its column instead of coded
+// (Vero Beach). It is case-sensitive: column headers are uppercase, legends
+// ("S - Standard View") are not.
+var namedViewRE = regexp.MustCompile(`\b(STANDARD|OCEAN)\s+VIEW\b`)
+
+// namedViews gives spelled-out views the codes other charts' legends define.
+var namedViews = map[string]string{"STANDARD": "S", "OCEAN": "O"}
+
 // sleepsRE captures N in "(Sleeps up to N)" and in Animal Kingdom's
 // "(All sleep up to 4, most sleep up to 5)".
 var sleepsRE = regexp.MustCompile(`(?i)sleeps?\s+up\s+to\s+(\d+)\s*\)`)
@@ -350,8 +358,8 @@ func absInt(x int) int {
 	return x
 }
 
-// columnViews assigns each view code in the header to the data column beneath it.
-// Columns without a code get "".
+// columnViews assigns each view in the header, coded or spelled out, to the data
+// column beneath it. Columns without one get "".
 func columnViews(headerLines []string, dataCols []int) []string {
 	codeLine := ""
 	best := 1
@@ -371,6 +379,12 @@ func columnViews(headerLines []string, dataCols []int) []string {
 		}
 		i := nearest(dataCols, runeCenter(codeLine, m[0], m[1]), func(x int) int { return x })
 		views[i] = codeLine[m[0]:m[1]]
+	}
+	for _, line := range headerLines {
+		for _, m := range namedViewRE.FindAllStringSubmatchIndex(line, -1) {
+			i := nearest(dataCols, runeCenter(line, m[0], m[1]), func(x int) int { return x })
+			views[i] = namedViews[line[m[2]:m[3]]]
+		}
 	}
 	return views
 }
