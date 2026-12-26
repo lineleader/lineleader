@@ -1065,7 +1065,7 @@ func TestLedgerHistoryHidesCostsWhenUnknown(t *testing.T) {
 			t.Errorf("GET /ledger/contracts should not show %q while CostBasis is unknown; got:\n%s", notWant, out)
 		}
 	}
-	for _, want := range []string{"Dues rates", "Set dues rate", `hx-post="/ledger/dues?view=contracts"`} {
+	for _, want := range []string{"Dues rates", "Set billed dues rate", `hx-post="/ledger/dues?view=contracts"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("GET /ledger/contracts should still offer the dues section/form (%q missing); got:\n%s", want, out)
 		}
@@ -1077,7 +1077,7 @@ func TestLedgerHistoryHidesCostsWhenUnknown(t *testing.T) {
 // UI's per-row Delete button flips hasDues (and thus CostBasis.Known()) to
 // false, and seed.sql's re-seed guard is table-level, so an emptied
 // dues_rates table never re-seeds on restart. Before this fix, that also
-// hid the "Set dues rate" add form (it lived behind the ShowCosts gate),
+// hid the "Set billed dues rate" add form (it lived behind the ShowCosts gate),
 // leaving no UI path back to adding a rate — the only recovery was
 // hand-written SQL. Here we drive the store to that exact state (no dues
 // rates AND no priced contract, so ShowCosts is false by both factors) and
@@ -1111,7 +1111,7 @@ func TestLedgerContractsAlwaysOffersDuesForm(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ledger/contracts status = %d, body:\n%s", resp.StatusCode, out)
 	}
-	for _, want := range []string{"Dues rates", "Set dues rate", `hx-post="/ledger/dues?view=contracts"`} {
+	for _, want := range []string{"Dues rates", "Set billed dues rate", `hx-post="/ledger/dues?view=contracts"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("contracts page missing %q (dues add form must always be reachable); got:\n%s", want, out)
 		}
