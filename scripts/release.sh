@@ -11,7 +11,9 @@
 #               re-release, e.g. v2026.12.27.1
 #
 #   Without <version>, releases today's date (local time), or the next .N if
-#   today already has a release tag here or on origin.
+#   today already has a release tag here or on origin. If a release tag is
+#   dated later than today (CI releases use the UTC date), that date is used,
+#   so that a new release always sorts after every earlier one.
 set -euo pipefail
 
 # shellcheck source-path=SCRIPTDIR source=lib/version.sh
@@ -24,12 +26,15 @@ Usage: scripts/release.sh [<version>]
   <version>   Date-Ver tag to release: vYYYY.MM.DD, e.g. v2026.12.27,
               or v2026.12.27.1 for a same-day re-release.
               Default: today's date (local time), or the next .N if today
-              already has a release tag here or on origin
+              already has a release tag here or on origin; never earlier
+              than the newest release tag's date
 EOF
 }
 
 # next_version DATE_TAG — print DATE_TAG, or if it or a DATE_TAG.N exists
-# locally or on origin, DATE_TAG.<highest + 1>. Gaps are never reused.
+# locally or on origin, DATE_TAG.<highest + 1>. Gaps are never reused. A
+# release tag dated after DATE_TAG replaces it: CD only deploys versions that
+# sort after those already deployed.
 next_version() {
   local base="$1" local_tags remote_tags ref highest=-1 n
   local_tags="$(git tag --list)" || return 1
@@ -37,6 +42,14 @@ next_version() {
     echo "release: cannot query tags on origin, so today's next version is unknown" >&2
     return 1
   fi
+  while read -r ref; do
+    ref="${ref##*refs/tags/}"
+    ref="${ref%'^{}'}"
+    # Both are zero-padded vYYYY.MM.DD, so string order is date order.
+    if is_datever "$ref" && [[ "${ref:0:11}" > "$base" ]]; then
+      base="${ref:0:11}"
+    fi
+  done <<<"$local_tags"$'\n'"$remote_tags"
   while read -r ref; do
     ref="${ref##*refs/tags/}"
     ref="${ref%'^{}'}"

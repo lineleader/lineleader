@@ -118,6 +118,8 @@ echo "== test 7: PASS =="
 echo "== test 8: today is the local date, not UTC =="
 # These zones are 26 hours apart, so their dates always differ.
 for zone in "TST-14" "TST12"; do
+  # Separate origins: a tag from the zone that is ahead would otherwise win.
+  fresh_repo "zone$zone"
   before="$(TZ="$zone" date +v%Y.%m.%d)"
   out="$(TZ="$zone" "$RELEASE" 2>&1)" || fail "release in $zone failed:
 $out"
@@ -127,6 +129,12 @@ $out"
 $out"
 done
 echo "== test 8: PASS =="
+
+echo "== test 8b: a release dated after today keeps later releases after it =="
+fresh_repo future
+git push -q origin "HEAD:refs/tags/v2999.01.02" || fail "push"
+release_default "v2999.01.02.1"
+echo "== test 8b: PASS =="
 
 echo "== test 9: a dirty tree is not released =="
 tags_before="$(git ls-remote --tags origin)"
