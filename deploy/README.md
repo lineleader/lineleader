@@ -160,8 +160,14 @@ reach for `psql` only when the UI isn't an option.
 ## Releasing
 
 ```bash
-./scripts/release.sh v2026.12.27
+./scripts/release.sh
 ```
+
+With no argument this releases today's date (the machine's local time). If
+that tag already exists, locally or on `origin`, it takes the next same-day
+suffix (highest existing + 1; gaps are not reused). It prints the version it
+chose, and stops if `origin` can't be queried. To pick the version yourself,
+pass it: `./scripts/release.sh v2026.12.27`.
 
 Versions are [Date-Ver](https://date-ver.com): `vYYYY.MM.DD`, zero-padded, a
 real calendar date. For another release on the same day, add `.1`, `.2`, and
