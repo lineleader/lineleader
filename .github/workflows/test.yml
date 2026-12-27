@@ -8,11 +8,14 @@ name: Test
 # below, which exists specifically to keep that from happening again
 # unnoticed.
 
+# Pushes to main are tested by release.yml, which calls this workflow and only
+# releases if it passes.
 on:
-  push:
-    branches:
-      - main
   pull_request: {}
+  workflow_call: {}
+
+permissions:
+  contents: read
 
 jobs:
   test:
