@@ -13,7 +13,10 @@ name: Release
 on:
   push:
     tags:
-      - "v*"
+      # Date-Ver (https://date-ver.com): vYYYY.MM.DD, plus .N for a same-day
+      # re-release. scripts/release.sh also checks it is a real date.
+      - "v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]"
+      - "v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].[0-9]+"
   workflow_dispatch: {}
 
 permissions:
@@ -45,14 +48,13 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.IMAGE }}
-          # {{raw}}, not {{version}}: {{version}} normalizes semver and
-          # strips the leading `v`, publishing :0.1.0 for tag v0.1.0. The
-          # homelab convention keeps the prefix (wall-e:v0.3.2,
-          # random-motivation:v0.0.6), and scripts/release.sh and
-          # deploy/percival/docker-compose.yml both reference :vX.Y.Z.
+          # The image tag is the git tag, verbatim: Date-Ver is not valid
+          # semver (zero padding, optional 4th component), so type=semver
+          # cannot parse it. scripts/release.sh and
+          # deploy/percival/docker-compose.yml both rely on the exact name.
           # A `latest` tag is added too, via the default flavor latest=auto.
           tags: |
-            type=semver,pattern={{raw}}
+            type=ref,event=tag
 
       - name: Build and push
         uses: docker/build-push-action@v6
@@ -76,8 +78,8 @@ jobs:
     needs: build-and-push
     runs-on: ubuntu-latest
     # workflow_dispatch runs have no version tag: github.ref is a branch
-    # ref (e.g. refs/heads/main), not refs/tags/vX.Y.Z, so there is no
-    # version to bump to. Only run this for an actual `vX.Y.Z` tag push.
+    # ref (e.g. refs/heads/main), not refs/tags/vYYYY.MM.DD, so there is no
+    # version to bump to. Only run this for an actual version tag.
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       # Scoped to this job only, rather than widening the workflow-level
