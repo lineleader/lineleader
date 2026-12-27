@@ -121,12 +121,8 @@ gotcha: if LINELEADER_VERSION is also set as a dockhand stack variable,
 that value overrides the repo file and the bump will appear to do
 nothing.
 
-If you ever need to point dockhand at a version without cutting a new
-tag (e.g. a rollback to an already-published image), bump it manually:
-
-    ./scripts/bump-deployed-version.sh $version
-    git commit -am "chore(deploy): release $version"
-    git push
+Merges to main are released automatically, so running this by hand is
+rarely needed. To roll back, see "Rolling back" in deploy/README.md.
 
 (deploy/percival/docker-compose.yml interpolates LINELEADER_VERSION into
 the image tag, so the compose file itself never needs editing.)

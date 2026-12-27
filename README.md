@@ -465,11 +465,13 @@ on the percival homelab host. The file pulls a published GHCR image (no build
 on the host), joins the existing shared Postgres network, and publishes 8080
 to the Caddy reverse proxy.
 
-To release, run `scripts/release.sh`. It tags today's local date as a
-[Date-Ver](https://date-ver.com) version, `vYYYY.MM.DD` (e.g. `v2026.12.27`,
-then `v2026.12.27.1` for a second release that day), checking tags both locally
-and on `origin`; pass a version as the argument to choose it yourself. CI publishes the image and commits the new
-`LINELEADER_VERSION`, which dockhand picks up. See `deploy/README.md`.
+Every merge to `main` that changes the app is deployed automatically: once the
+tests pass, CI tags it with a [Date-Ver](https://date-ver.com) version
+(`vYYYY.MM.DD`, then `.1`, `.2` for later releases that day, UTC), publishes
+the image and commits the new `LINELEADER_VERSION`, which dockhand picks up.
+Docs, tests and tooling changes alone are not released. `scripts/release.sh`
+still releases by hand. See [`deploy/README.md`](deploy/README.md) for details
+and for how to roll back.
 
 Two required env vars:
 

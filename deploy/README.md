@@ -159,46 +159,92 @@ reach for `psql` only when the UI isn't an option.
 
 ## Releasing
 
+Merge to `main`. There is nothing else to do: `.github/workflows/release.yml`
+runs the tests (`test.yml`) and, only if they pass, tags the commit, builds
+and publishes `ghcr.io/lineleader/lineleader:<tag>` (and `latest`), and commits
+the version to `deploy/percival/lineleader.env` on `main` as
+`github-actions[bot]`. dockhand polls the `lineleader` git stack on a cron
+(`*/15 * * * *`, see "One-time setup" above) and redeploys once it sees that
+commit, so allow ~15 minutes. Confirm with `curl
+https://lineleader.io/healthz` (see "Verifying" below) or by checking the
+stack's deployed image in dockhand.
+
+### What gets released
+
+A run compares its commit with the last version that was deployed (not just
+with the previous push), so code whose own run failed goes out with the next
+push. Nothing is released when the only differences are:
+
+- Markdown files and `docs/`
+- Go tests (`*_test.go`) and `scripts/`
+- `.beads/`, `.claude/`, `.agents/`, `.clicker/`, `.gitignore`,
+  `.envrc.example`
+- `deploy/percival/lineleader.env`
+
+Anything else releases. The list is in `scripts/ci-release.sh`.
+
+Releases run one at a time and every waiting run is kept. A run never
+replaces a newer version, or newer code, with an older one; it finishes green
+with a warning saying why it did not deploy. If a run fails, re-run it (it
+reuses its tag) or just merge the next change.
+
+### Releasing by hand
+
 ```bash
 ./scripts/release.sh
 ```
 
-With no argument this releases today's date (the machine's local time). If
-that tag already exists, locally or on `origin`, it takes the next same-day
-suffix (highest existing + 1; gaps are not reused). It prints the version it
-chose, and stops if `origin` can't be queried. To pick the version yourself,
-pass it: `./scripts/release.sh v2026.12.27`.
+This tags your current commit and pushes the tag; the same workflow tests,
+builds and deploys it. It is rarely needed. With no argument it releases
+today's date (the machine's local time), taking the next same-day suffix if
+that tag exists locally or on `origin` (highest existing + 1; gaps are not
+reused). If a release tag is dated later than today (CI uses the UTC date), it
+uses that date instead. It prints the version it chose, and stops if `origin`
+can't be queried. To pick the version yourself, pass it:
+`./scripts/release.sh v2026.12.27` — but only a version newer than every
+deployed one, on code no older than theirs, is deployed.
+
+`workflow_dispatch` on `main` releases any unreleased app changes, for
+instance to retry after a failure, even during a rollback if `main` has app
+changes that were never deployed. On a version tag it rebuilds that image, and
+deploys it only if it is newer than everything deployed.
 
 Versions are [Date-Ver](https://date-ver.com): `vYYYY.MM.DD`, zero-padded, a
-real calendar date. For another release on the same day, add `.1`, `.2`, and
-so on (`v2026.12.27.1`). Releases before the switch used semver (`vX.Y.Z`);
-`release.sh` no longer creates those.
+real calendar date, then `.1`, `.2` and so on for more releases on the same
+day (`v2026.12.27.1`). Releases before the switch used semver (`vX.Y.Z`).
 
-That's the whole release: it tags and pushes, which triggers
-`.github/workflows/release.yml`. CI builds and publishes
-`ghcr.io/lineleader/lineleader:v2026.12.27` (and `latest`), then — for a real tag push, not a
-`workflow_dispatch` run — commits the version bump to
-`deploy/percival/lineleader.env` on `main` itself (via
-`scripts/bump-deployed-version.sh`), as `github-actions[bot]`. There is no
-second manual step.
+### Rolling back
 
-dockhand polls the `lineleader` git stack on a cron (`*/15 * * * *`, see
-"One-time setup" above) and redeploys automatically once it sees CI's
-version-bump commit on `main` — no dockhand-side action needed. There's no
-synchronous "redeploy now" step from here; the deploy lands on dockhand's
-next poll, within ~15 minutes. Confirm with `curl
-https://lineleader.io/healthz` (see "Verifying" below) or by checking the
-stack's deployed image in dockhand.
-
-A manual bump is still possible if you need to point dockhand at a version
-without cutting a new tag (e.g. rolling back to an already-published
-image). It accepts Date-Ver and the older `vX.Y.Z` tags:
+To get the old version running again, point the env file at an image that was
+already published, directly on `main`. It accepts Date-Ver and the older
+`vX.Y.Z` tags:
 
 ```bash
+git pull
 ./scripts/bump-deployed-version.sh v0.10.0
-git commit -am "chore(deploy): release v0.10.0"
+git commit -am "chore(deploy): roll back to v0.10.0"
 git push
 ```
+
+This releases nothing, and runs for code merged before the rollback will not
+undo it. **It only holds until the next app change is merged**, which releases
+all of `main`, including the bad change. So follow it by reverting that change
+on `main` (`git revert`), before merging anything else. The revert is an app
+change, so it releases and ends the rollback.
+
+If waiting for tests and a build is acceptable, skip the env file and just
+merge the revert.
+
+Database migrations run at startup and are not undone by either method. Check
+that the older code works with the newer schema before rolling back past a
+migration.
+
+Don't roll back by re-running an old workflow run or dispatching an old tag:
+those do not deploy an older version. Runs and tags created before continuous
+deployment are the exception: they use the old workflow, which has no such
+check, so don't re-run them at all.
+
+### How the env file is used
 
 **Gotcha:** dockhand's variable precedence is repo `.env` file → dockhand
 stack variables → deploy-time env, so a stack variable *overrides* the
@@ -215,9 +261,12 @@ rather than pinning it. Both it and `AUTH_SECRET` use the required
 `${VAR:?...}` form — an unset variable fails the deploy loudly instead of
 resolving to an empty string.
 
-The image tag is exactly the git tag, leading `v` included. The workflow uses
-metadata-action's `type=ref,event=tag` for this; `type=semver` cannot parse
-Date-Ver and would publish no tag.
+The image tag is exactly the git tag, leading `v` included. The workflow passes
+it to metadata-action as `type=raw`; `type=semver` cannot parse Date-Ver.
+
+The bump commit is pushed with `GITHUB_TOKEN`, which needs `main` to stay
+unprotected (or to let the workflow through). Pushes made with that token
+trigger no workflows, so releases cannot loop.
 
 `scripts/rollout.sh` (bearer-token dockhand API auth, direct SSH env-file
 edit, synchronous redeploy) is legacy and does not work against the
