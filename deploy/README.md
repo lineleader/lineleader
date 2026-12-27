@@ -160,12 +160,23 @@ reach for `psql` only when the UI isn't an option.
 ## Releasing
 
 ```bash
-./scripts/release.sh v0.1.0
+./scripts/release.sh
 ```
+
+With no argument this releases today's date (the machine's local time). If
+that tag already exists, locally or on `origin`, it takes the next same-day
+suffix (highest existing + 1; gaps are not reused). It prints the version it
+chose, and stops if `origin` can't be queried. To pick the version yourself,
+pass it: `./scripts/release.sh v2026.12.27`.
+
+Versions are [Date-Ver](https://date-ver.com): `vYYYY.MM.DD`, zero-padded, a
+real calendar date. For another release on the same day, add `.1`, `.2`, and
+so on (`v2026.12.27.1`). Releases before the switch used semver (`vX.Y.Z`);
+`release.sh` no longer creates those.
 
 That's the whole release: it tags and pushes, which triggers
 `.github/workflows/release.yml`. CI builds and publishes
-`ghcr.io/lineleader/lineleader:v0.1.0`, then — for a real tag push, not a
+`ghcr.io/lineleader/lineleader:v2026.12.27` (and `latest`), then — for a real tag push, not a
 `workflow_dispatch` run — commits the version bump to
 `deploy/percival/lineleader.env` on `main` itself (via
 `scripts/bump-deployed-version.sh`), as `github-actions[bot]`. There is no
@@ -181,11 +192,11 @@ stack's deployed image in dockhand.
 
 A manual bump is still possible if you need to point dockhand at a version
 without cutting a new tag (e.g. rolling back to an already-published
-image):
+image). It accepts Date-Ver and the older `vX.Y.Z` tags:
 
 ```bash
-./scripts/bump-deployed-version.sh v0.1.0
-git commit -am "chore(deploy): release v0.1.0"
+./scripts/bump-deployed-version.sh v0.10.0
+git commit -am "chore(deploy): release v0.10.0"
 git push
 ```
 
@@ -204,9 +215,9 @@ rather than pinning it. Both it and `AUTH_SECRET` use the required
 `${VAR:?...}` form — an unset variable fails the deploy loudly instead of
 resolving to an empty string.
 
-Image tags keep their leading `v` (`v0.1.0`, not `0.1.0`). The workflow
-uses metadata-action's `{{raw}}` for this; `{{version}}` would strip the
-prefix and produce a tag the compose file can't find.
+The image tag is exactly the git tag, leading `v` included. The workflow uses
+metadata-action's `type=ref,event=tag` for this; `type=semver` cannot parse
+Date-Ver and would publish no tag.
 
 `scripts/rollout.sh` (bearer-token dockhand API auth, direct SSH env-file
 edit, synchronous redeploy) is legacy and does not work against the

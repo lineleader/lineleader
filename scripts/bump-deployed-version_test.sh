@@ -115,7 +115,9 @@ echo "== test 3: PASS =="
 
 # ============================================================
 echo "== test 4: invalid version strings are rejected and leave file untouched =="
-for bad_version in "0.2.2" "v1.2" "latest" "v1.2.3-rc1" "vX.Y.Z"; do
+for bad_version in "0.2.2" "v1.2" "latest" "v1.2.3-rc1" "vX.Y.Z" \
+  "v2026.02.29" "v2026.13.01" "v2026.04.31" "v2026.1.05" "v2026.12.27.0" \
+  "v2026.12.27.01" "v2026.12.27.1.1" "2026.12.27"; do
   env_file="$(fresh_env_file)"
   cp "$env_file" "$WORK_DIR/before_bad_$bad_version"
 
@@ -129,6 +131,18 @@ $OUT"
   fi
 done
 echo "== test 4: PASS =="
+
+# ============================================================
+echo "== test 4b: Date-Ver and legacy versions are both accepted =="
+for good_version in "v2026.12.27" "v2026.12.27.1" "v2026.08.09.12" "v2028.02.29" "v0.10.0"; do
+  env_file="$(fresh_env_file)"
+  run_bump "$good_version" --file "$env_file"
+  if [[ "$STATUS" -ne 0 ]] || ! grep -qx "LINELEADER_VERSION=$good_version" "$env_file"; then
+    fail "expected '$good_version' to be written, got exit $STATUS. Output:
+$OUT"
+  fi
+done
+echo "== test 4b: PASS =="
 
 # ============================================================
 echo "== test 5: missing <version> argument prints usage and fails =="

@@ -235,7 +235,7 @@ run_rollout() {
 
 # ============================================================
 echo "== test 1: rejects malformed version =="
-for bad_version in "1.2.3" "v1.2" ""; do
+for bad_version in "1.2.3" "v1.2" "v2026.02.30" ""; do
   reset_logs
   run_rollout "$bad_version" --env-file "$(fresh_env_file)"
   if [[ "$STATUS" -eq 0 ]]; then
@@ -320,6 +320,18 @@ check_contains "$OUT" "ghcr.io/lineleader/lineleader:v0.2.0" "summary reports th
 check_contains "$OUT" "verified" "summary marks the image as verified (happy path)"
 check_not_contains "$OUT" "NOT VERIFIED" "summary should not warn on the happy path"
 echo "== test 3: PASS =="
+
+# ------------------------------------------------------------
+echo "== test 3a: rolls out a same-day Date-Ver re-release =="
+reset_logs
+env_file="$(fresh_env_file)"
+export DOCKER_INSPECT_IMAGE="ghcr.io/lineleader/lineleader:v2026.12.27.1"
+run_rollout "v2026.12.27.1" --env-file "$env_file"
+if [[ "$STATUS" -ne 0 ]] || ! grep -qx "LINELEADER_VERSION=v2026.12.27.1" "$env_file"; then
+  fail "expected a Date-Ver rollout to succeed, got exit $STATUS. Output:
+$OUT"
+fi
+echo "== test 3a: PASS =="
 
 # ------------------------------------------------------------
 echo "== test 3b: old == new version still redeploys (bonus) =="

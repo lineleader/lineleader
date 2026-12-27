@@ -13,8 +13,9 @@
 # Usage:
 #   scripts/bump-deployed-version.sh <version> [--file PATH]
 #
-#   <version>       version to deploy, e.g. v0.1.0 (must match
-#                   ^v[0-9]+\.[0-9]+\.[0-9]+$, same as scripts/release.sh)
+#   <version>       version to deploy: vYYYY.MM.DD[.N], e.g. v2026.12.27,
+#                   as scripts/release.sh tags them, or a legacy vX.Y.Z
+#                   to roll back to an older image
 #
 # Options:
 #   --file PATH     env file to rewrite (default:
@@ -38,6 +39,9 @@
 #     must not fail just because a previous run already made the change.
 set -euo pipefail
 
+# shellcheck source-path=SCRIPTDIR source=lib/version.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/version.sh"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DEFAULT_FILE="$REPO_ROOT/deploy/percival/lineleader.env"
@@ -46,7 +50,7 @@ usage() {
   cat <<EOF
 Usage: scripts/bump-deployed-version.sh <version> [--file PATH]
 
-  <version>     version to deploy, e.g. v0.1.0
+  <version>     version to deploy, e.g. v2026.12.27 (or legacy vX.Y.Z)
 
 Options:
   --file PATH   env file to rewrite (default: $DEFAULT_FILE)
@@ -106,8 +110,8 @@ if [[ -z "$version" ]]; then
   exit 1
 fi
 
-if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "bump-deployed-version: invalid version '$version' — expected e.g. v0.1.0" >&2
+if ! is_deployable_version "$version"; then
+  echo "bump-deployed-version: invalid version '$version' — expected vYYYY.MM.DD[.N] (e.g. v2026.12.27) or a legacy vX.Y.Z" >&2
   usage >&2
   exit 1
 fi

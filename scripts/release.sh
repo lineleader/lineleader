@@ -4,30 +4,66 @@
 # .github/workflows/release.yml).
 #
 # Usage:
-#   scripts/release.sh <version>
+#   scripts/release.sh [<version>]
 #
-#   <version>   the version tag to release, e.g. v0.1.0 (must match
-#               ^v[0-9]+\.[0-9]+\.[0-9]+$)
+#   <version>   the Date-Ver (https://date-ver.com) tag to release:
+#               vYYYY.MM.DD, e.g. v2026.12.27, with .N for a same-day
+#               re-release, e.g. v2026.12.27.1
+#
+#   Without <version>, releases today's date (local time), or the next .N if
+#   today already has a release tag here or on origin.
 set -euo pipefail
+
+# shellcheck source-path=SCRIPTDIR source=lib/version.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/version.sh"
 
 usage() {
   cat <<'EOF'
-Usage: scripts/release.sh <version>
+Usage: scripts/release.sh [<version>]
 
-  <version>   version tag to release, e.g. v0.1.0
+  <version>   Date-Ver tag to release: vYYYY.MM.DD, e.g. v2026.12.27,
+              or v2026.12.27.1 for a same-day re-release.
+              Default: today's date (local time), or the next .N if today
+              already has a release tag here or on origin
 EOF
 }
 
-if [[ $# -ne 1 ]]; then
-  echo "release: missing required <version> argument" >&2
+# next_version DATE_TAG — print DATE_TAG, or if it or a DATE_TAG.N exists
+# locally or on origin, DATE_TAG.<highest + 1>. Gaps are never reused.
+next_version() {
+  local base="$1" local_tags remote_tags ref highest=-1 n
+  local_tags="$(git tag --list)" || return 1
+  if ! remote_tags="$(git ls-remote --tags origin)"; then
+    echo "release: cannot query tags on origin, so today's next version is unknown" >&2
+    return 1
+  fi
+  while read -r ref; do
+    ref="${ref##*refs/tags/}"
+    ref="${ref%'^{}'}"
+    if [[ "$ref" == "$base" ]]; then
+      n=0
+    elif [[ "$ref" == "$base".* && "${ref#"$base".}" =~ ^[1-9][0-9]*$ ]]; then
+      n="${ref#"$base".}"
+    else
+      continue
+    fi
+    ((n > highest)) && highest=$n
+  done <<<"$local_tags"$'\n'"$remote_tags"
+  if ((highest < 0)); then
+    echo "$base"
+  else
+    echo "$base.$((highest + 1))"
+  fi
+}
+
+if [[ $# -gt 1 ]]; then
+  echo "release: too many arguments" >&2
   usage >&2
   exit 1
 fi
 
-version="$1"
-
-if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "release: invalid version '$version' — expected e.g. v0.1.0" >&2
+if [[ $# -eq 1 ]] && ! is_datever "$1"; then
+  echo "release: invalid version '$1' — expected vYYYY.MM.DD[.N] with a real date, e.g. v2026.12.27" >&2
   usage >&2
   exit 1
 fi
@@ -35,6 +71,13 @@ fi
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "release: working tree is dirty; commit or stash changes before releasing" >&2
   exit 1
+fi
+
+if [[ $# -eq 1 ]]; then
+  version="$1"
+else
+  version="$(next_version "$(date +v%Y.%m.%d)")" || exit 1
+  echo "release: no version given; releasing $version"
 fi
 
 if git rev-parse "$version" >/dev/null 2>&1; then

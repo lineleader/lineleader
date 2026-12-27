@@ -30,7 +30,7 @@ services:
     # deploy/README.md). This compose file never goes stale.
     #
     # Required form: an unset variable fails the deploy rather than
-    # silently resolving to `:` (an invalid tag). Use ${LINELEADER_VERSION:-v0.1.1}
+    # silently resolving to `:` (an invalid tag). Use ${LINELEADER_VERSION:-v2026.12.27}
     # instead if you'd rather have a fallback default.
     #
     # Note the leading `v`: CI publishes v-prefixed tags (see
