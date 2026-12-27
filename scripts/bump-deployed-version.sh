@@ -2,9 +2,10 @@
 # bump-deployed-version.sh — rewrite the LINELEADER_VERSION= line in the
 # committed dockhand env file (deploy/percival/lineleader.env by default).
 #
-# This is the second half of a release: scripts/release.sh tags a version
-# and pushes it, CI (.github/workflows/release.yml) builds and publishes
-# the image, and then CI runs this script and commits the result to main.
+# This is the last step of a release: CI (.github/workflows/release.yml)
+# tags a version, builds and publishes the image, then runs this script (via
+# scripts/ci-release.sh) and commits the result to main. A person runs it to
+# roll back (see deploy/README.md).
 # dockhand polls main on a cron and redeploys once it sees the new commit
 # — bumping this file *is* the deploy trigger, so the rewrite has to be
 # exact and idempotent (a retried or re-dispatched CI job must be able to

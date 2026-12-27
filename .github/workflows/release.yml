@@ -1,10 +1,15 @@
 name: Release
 
-# Builds the root Dockerfile and publishes it to GHCR whenever a version tag
-# is pushed (see scripts/release.sh), or on demand via workflow_dispatch. For
-# real tag pushes, it then commits the version bump that actually triggers a
-# deploy — see the bump-deployed-version job below — so tagging is the only
-# manual step in a release.
+# Continuous deployment. Every push to main is tested, and if it changes the
+# app, tagged, built, published to GHCR and deployed by committing the version
+# to deploy/percival/lineleader.env (which dockhand acts on). See
+# deploy/README.md.
+#
+# It is all one run because a tag pushed, or a commit made, with GITHUB_TOKEN
+# triggers no workflows. That also means the bump commit cannot loop.
+#
+# Also runs for version tags pushed by a person (scripts/release.sh) and on
+# demand via workflow_dispatch.
 #
 # linux/amd64 only: percival, the only host this image is deployed to, is
 # amd64. Add another platform to the build-push-action `platforms:` input if
@@ -12,6 +17,11 @@ name: Release
 
 on:
   push:
+    # No path filter: scripts/ci-release.sh decides what needs releasing, by
+    # comparing with what is deployed, so that a later push also picks up
+    # code whose own run failed.
+    branches:
+      - main
     tags:
       # Date-Ver (https://date-ver.com): vYYYY.MM.DD, plus .N for a same-day
       # re-release. scripts/release.sh also checks it is a real date.
@@ -19,17 +29,56 @@ on:
       - "v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].[0-9]+"
   workflow_dispatch: {}
 
-permissions:
-  contents: read
-  packages: write
+# One release at a time. `queue: max` keeps every waiting run, in order; by
+# default GitHub keeps only one and cancels the others, which could drop a
+# hand-pushed tag or replace a pending release with a tag or dispatch run.
+concurrency:
+  group: release
+  cancel-in-progress: false
+  queue: max
+
+# Each job asks for what it needs.
+permissions: {}
 
 env:
   IMAGE: ghcr.io/lineleader/lineleader
 
 jobs:
-  build-and-push:
+  test:
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+
+  tag:
+    needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the version tag
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # history and tags, to see what is already released
+
+      - name: Choose the version, tagging if needed
+        id: tag
+        run: |
+          # release.sh makes annotated tags, which need an identity.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ./scripts/ci-release.sh tag
+
+  build-and-push:
+    needs: tag
+    if: needs.tag.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # The triggering commit, which is what the version tag points at.
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -52,9 +101,9 @@ jobs:
           # semver (zero padding, optional 4th component), so type=semver
           # cannot parse it. scripts/release.sh and
           # deploy/percival/docker-compose.yml both rely on the exact name.
-          # A `latest` tag is added too, via the default flavor latest=auto.
           tags: |
-            type=ref,event=tag
+            type=raw,value=${{ needs.tag.outputs.version }}
+            type=raw,value=latest
 
       - name: Build and push
         uses: docker/build-push-action@v6
@@ -68,59 +117,23 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  bump-deployed-version:
-    # Ordering matters here: dockhand treats a commit that changes
-    # deploy/percival/lineleader.env as "deploy this version" (see
-    # deploy/README.md). If this job ran before build-and-push finished —
-    # or in parallel and won the race — dockhand's next poll could try to
-    # pull a tag that GHCR doesn't have yet. `needs:` forces the image to
-    # exist first.
-    needs: build-and-push
+  deploy:
+    # dockhand deploys as soon as it sees the bump commit, so the image must
+    # already be in GHCR.
+    needs: [tag, build-and-push]
     runs-on: ubuntu-latest
-    # workflow_dispatch runs have no version tag: github.ref is a branch
-    # ref (e.g. refs/heads/main), not refs/tags/vYYYY.MM.DD, so there is no
-    # version to bump to. Only run this for an actual version tag.
-    if: startsWith(github.ref, 'refs/tags/v')
     permissions:
-      # Scoped to this job only, rather than widening the workflow-level
-      # `permissions:` block above — build-and-push never needs to write
-      # to the repo, only to GHCR.
-      contents: write
+      contents: write # push the bump commit to main
     steps:
-      - name: Checkout main
+      - name: Checkout
         uses: actions/checkout@v4
         with:
-          # A tag-triggered run's default checkout lands on the tag's
-          # commit in detached HEAD, which has nothing to push to. The
-          # version bump is a commit on main, so check that out
-          # explicitly instead of relying on the default ref.
-          ref: main
+          fetch-depth: 0
 
-      - name: Bump LINELEADER_VERSION
-        run: ./scripts/bump-deployed-version.sh "${{ github.ref_name }}"
-
-      - name: Commit and push
+      - name: Bump LINELEADER_VERSION on main
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          # bump-deployed-version.sh is idempotent: if the file was
-          # already at this version (e.g. a re-run after a prior
-          # successful bump), it made no change. Committing nothing would
-          # fail, so check first and exit cleanly instead.
-          if git diff --quiet; then
-            echo "No changes to commit; already at ${{ github.ref_name }}."
-            exit 0
-          fi
-
-          git add deploy/percival/lineleader.env
-          git commit -m "chore(deploy): release ${{ github.ref_name }}"
-
-          # Rebase before pushing so a concurrent push to main (unrelated
-          # to this release) doesn't make this push fail outright.
-          git pull --rebase origin main
-          git push origin HEAD:main
-
-          # Note: this push cannot re-trigger this workflow. The trigger
-          # above is `on.push.tags`, and this pushes a commit to the main
-          # branch, not a tag — so there's no risk of a redeploy loop.
+          ./scripts/ci-release.sh deploy "$VERSION"
