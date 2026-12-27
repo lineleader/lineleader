@@ -48,7 +48,7 @@ new_world() {
 commit() {
   mkdir -p "$(dirname "$DEV/$1")"
   echo "$2" >"$DEV/$1"
-  git -C "$DEV" add -A && git -C "$DEV" commit -qm "change $1" || fail "commit $1"
+  { git -C "$DEV" add -A && git -C "$DEV" commit -qm "change $1"; } || fail "commit $1"
 }
 
 # merge FILE CONTENT — commit on the latest main and push; sets SHA.
@@ -266,7 +266,7 @@ new_world
 merge main.go two
 release_run "$SHA"
 rollback v0.10.0
-git -C "$DEV" tag -a "$today.1" -m hand && git -C "$DEV" push -q origin "$today.1" || fail "tag"
+{ git -C "$DEV" tag -a "$today.1" -m hand && git -C "$DEV" push -q origin "$today.1"; } || fail "tag"
 run_tag "$SHA" push "refs/tags/$today.1"
 expect_version "$today.1" "hand tag"
 run_deploy "$SHA" "$VERSION" push "refs/tags/$today.1"
