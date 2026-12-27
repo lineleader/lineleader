@@ -6,15 +6,20 @@
 # Usage:
 #   scripts/release.sh <version>
 #
-#   <version>   the version tag to release, e.g. v0.1.0 (must match
-#               ^v[0-9]+\.[0-9]+\.[0-9]+$)
+#   <version>   the Date-Ver (https://date-ver.com) tag to release:
+#               vYYYY.MM.DD, e.g. v2026.12.27, with .N for a same-day
+#               re-release, e.g. v2026.12.27.1
 set -euo pipefail
+
+# shellcheck source-path=SCRIPTDIR source=lib/version.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/version.sh"
 
 usage() {
   cat <<'EOF'
 Usage: scripts/release.sh <version>
 
-  <version>   version tag to release, e.g. v0.1.0
+  <version>   Date-Ver tag to release: vYYYY.MM.DD, e.g. v2026.12.27,
+              or v2026.12.27.1 for a same-day re-release
 EOF
 }
 
@@ -26,8 +31,8 @@ fi
 
 version="$1"
 
-if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "release: invalid version '$version' — expected e.g. v0.1.0" >&2
+if ! is_datever "$version"; then
+  echo "release: invalid version '$version' — expected vYYYY.MM.DD[.N] with a real date, e.g. v2026.12.27" >&2
   usage >&2
   exit 1
 fi

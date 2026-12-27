@@ -21,8 +21,8 @@
 # Usage:
 #   scripts/rollout.sh <version> [options]
 #
-#   <version>              version to roll out, e.g. v0.1.0 (must match
-#                           ^v[0-9]+\.[0-9]+\.[0-9]+$)
+#   <version>              version to roll out: vYYYY.MM.DD[.N], e.g.
+#                           v2026.12.27, or a legacy vX.Y.Z
 #
 # Options (each has an environment-variable equivalent; flags win):
 #   --dockhand-url URL     dockhand base URL, e.g. http://percival:3000
@@ -90,13 +90,16 @@
 # (including --dry-run output) it is redacted as `dh_***`.
 set -euo pipefail
 
+# shellcheck source-path=SCRIPTDIR source=lib/version.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/version.sh"
+
 REDACTED_TOKEN="dh_***"
 
 usage() {
   cat <<'EOF'
 Usage: scripts/rollout.sh <version> [options]
 
-  <version>                version to roll out, e.g. v0.1.0
+  <version>                version to roll out, e.g. v2026.12.27 (or legacy vX.Y.Z)
 
 Options (env var in parens; flags override):
   --dockhand-url URL       (DOCKHAND_URL)        required
@@ -226,8 +229,8 @@ if [[ -z "$version" ]]; then
   usage >&2
   exit 1
 fi
-if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "rollout: invalid version '$version' — expected e.g. v0.1.0" >&2
+if ! is_deployable_version "$version"; then
+  echo "rollout: invalid version '$version' — expected vYYYY.MM.DD[.N] (e.g. v2026.12.27) or a legacy vX.Y.Z" >&2
   usage >&2
   exit 1
 fi
